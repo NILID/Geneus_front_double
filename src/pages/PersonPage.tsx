@@ -31,7 +31,7 @@ import { useGalleryPhotoGridCols } from '../gallery/galleryPhotoGrid';
 import { AddPersonFactForm, PersonFactsPeekList } from '../components/PersonFactsWidgets';
 import { PersonProfileShell } from '../components/PersonProfileShell';
 import { SessionLoading } from '../components/SessionLoading';
-import { formatPersonGenealogyDate } from '../lib/genealogyDateFormat';
+import { formatLifespanAgeNote, formatPersonGenealogyDate } from '../lib/genealogyDateFormat';
 import { buildFamilyTreeHref } from '../lib/familyChartNavigation';
 
 function ProfileSectionCard({
@@ -110,6 +110,17 @@ function RelatedSection({ title, people }: { title: string; people: PersonSummar
       </Stack>
     </Box>
   );
+}
+
+function deathDateWithLifespan(
+  birthIso: string | null,
+  deathIso: string | null,
+  birthYearOnly: boolean,
+  deathYearOnly: boolean,
+): string {
+  const date = formatPersonGenealogyDate(deathIso, deathYearOnly);
+  const age = formatLifespanAgeNote(birthIso, deathIso, birthYearOnly, deathYearOnly);
+  return age ? `${date} (${age})` : date;
 }
 
 function PersonDetailRow({ label, value }: { label: string; value: React.ReactNode }) {
@@ -294,7 +305,12 @@ export function PersonPage() {
                 {person.date_of_death && (
                   <PersonDetailRow
                     label="Дата смерти"
-                    value={formatPersonGenealogyDate(person.date_of_death, person.death_date_year_only)}
+                    value={deathDateWithLifespan(
+                      person.date_of_birth,
+                      person.date_of_death,
+                      person.birth_date_year_only,
+                      person.death_date_year_only,
+                    )}
                   />
                 )}
                 {person.location_of_birth && (

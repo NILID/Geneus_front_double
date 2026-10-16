@@ -1,3 +1,5 @@
+import { ruYears } from './ruPlural';
+
 /** YYYY from full date, year-only, or YYYY-MM; otherwise null. */
 export function extractGenealogyYear(value: string | null | undefined): string | null {
   if (value == null) {
@@ -123,4 +125,64 @@ export function formatPersonGenealogyDate(
     return extractGenealogyYear(iso) ?? formatGenealogyDateForDisplay(iso);
   }
   return formatGenealogyDateForDisplay(iso);
+}
+
+function parseIsoDateParts(
+  value: string,
+): { year: number; month: number; day: number } | null {
+  const s = value.trim();
+  const m = ISO_DATE.exec(s.length >= 10 ? s.slice(0, 10) : s);
+  if (!m) {
+    return null;
+  }
+  const year = Number(m[1]);
+  const month = Number(m[2]);
+  const day = Number(m[3]);
+  if (!Number.isFinite(year) || month < 1 || month > 12 || day < 1 || day > 31) {
+    return null;
+  }
+  return { year, month, day };
+}
+
+/**
+ * Подпись возраста к дате смерти.
+ * Обе даты полные — «40 лет». Хотя бы одна «только год» — «ок. 40 лет».
+ * Нет одной из дат или смерть раньше рождения — null.
+ */
+export function formatLifespanAgeNote(
+  birthIso: string | null | undefined,
+  deathIso: string | null | undefined,
+  birthYearOnly: boolean | null | undefined,
+  deathYearOnly: boolean | null | undefined,
+): string | null {
+  if (!birthIso || !deathIso) {
+    return null;
+  }
+
+  if (birthYearOnly || deathYearOnly) {
+    const birthYear = extractGenealogyYear(birthIso);
+    const deathYear = extractGenealogyYear(deathIso);
+    if (!birthYear || !deathYear) {
+      return null;
+    }
+    const years = Number(deathYear) - Number(birthYear);
+    if (years < 0) {
+      return null;
+    }
+    return `ок. ${ruYears(years)}`;
+  }
+
+  const birth = parseIsoDateParts(birthIso);
+  const death = parseIsoDateParts(deathIso);
+  if (!birth || !death) {
+    return null;
+  }
+  let years = death.year - birth.year;
+  if (death.month < birth.month || (death.month === birth.month && death.day < birth.day)) {
+    years -= 1;
+  }
+  if (years < 0) {
+    return null;
+  }
+  return ruYears(years);
 }
