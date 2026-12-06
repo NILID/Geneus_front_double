@@ -1,4 +1,4 @@
-import { ruYears } from './ruPlural';
+import { ruDaysAfter, ruMonths, ruYears } from './ruPlural';
 
 /** YYYY from full date, year-only, or YYYY-MM; otherwise null. */
 export function extractGenealogyYear(value: string | null | undefined): string | null {
@@ -144,9 +144,19 @@ function parseIsoDateParts(
   return { year, month, day };
 }
 
+function daysBetweenDates(
+  birth: { year: number; month: number; day: number },
+  death: { year: number; month: number; day: number },
+): number {
+  const birthUtc = Date.UTC(birth.year, birth.month - 1, birth.day);
+  const deathUtc = Date.UTC(death.year, death.month - 1, death.day);
+  return Math.round((deathUtc - birthUtc) / 86_400_000);
+}
+
 /**
  * Подпись возраста к дате смерти.
- * Обе даты полные — «40 лет». Хотя бы одна «только год» — «ок. 40 лет».
+ * Обе даты полные — «40 лет»; младше года — «N месяцев»; младше месяца — «N дней».
+ * Хотя бы одна «только год» — «ок. 40 лет».
  * Нет одной из дат или смерть раньше рождения — null.
  */
 export function formatLifespanAgeNote(
@@ -166,7 +176,7 @@ export function formatLifespanAgeNote(
       return null;
     }
     const years = Number(deathYear) - Number(birthYear);
-    if (years < 0) {
+    if (years < 1) {
       return null;
     }
     return `ок. ${ruYears(years)}`;
@@ -177,12 +187,24 @@ export function formatLifespanAgeNote(
   if (!birth || !death) {
     return null;
   }
-  let years = death.year - birth.year;
-  if (death.month < birth.month || (death.month === birth.month && death.day < birth.day)) {
-    years -= 1;
+
+  let months = (death.year - birth.year) * 12 + (death.month - birth.month);
+  if (death.day < birth.day) {
+    months -= 1;
   }
-  if (years < 0) {
+  if (months < 0) {
     return null;
   }
-  return ruYears(years);
+  if (months >= 12) {
+    return ruYears(Math.floor(months / 12));
+  }
+  if (months >= 1) {
+    return ruMonths(months);
+  }
+
+  const days = daysBetweenDates(birth, death);
+  if (days < 0) {
+    return null;
+  }
+  return ruDaysAfter(days);
 }
