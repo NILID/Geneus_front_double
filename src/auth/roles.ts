@@ -29,6 +29,11 @@ export function canDeleteIdeas(role: UserRole | undefined): boolean {
   return role === 'admin';
 }
 
+/** Удаление фактов о персонах — только администратор */
+export function canDeletePersonFacts(role: UserRole | undefined): boolean {
+  return role === 'admin';
+}
+
 /** Отправка приглашений (email / ссылка) — только модератор и администратор */
 export function canSendInvitations(role: UserRole | undefined): boolean {
   return role === 'moderator' || role === 'admin';

@@ -77,3 +77,16 @@ export async function createPersonFact(personId: string, body: string): Promise<
   }
   return o.person_fact;
 }
+
+export async function deletePersonFact(personId: string, factId: number): Promise<void> {
+  const res = await fetch(
+    `${API_BASE}/api/v1/people/${encodeURIComponent(personId)}/facts/${encodeURIComponent(String(factId))}`,
+    { method: 'DELETE', headers: authHeaders() },
+  );
+  if (res.status === 404) {
+    throw new Error('Факт не найден');
+  }
+  if (!res.ok && res.status !== 204) {
+    throw new Error(await parseError(res));
+  }
+}

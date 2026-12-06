@@ -10,7 +10,7 @@ import Typography from '@mui/material/Typography';
 import { fetchPerson, personDisplayName, type PersonDetail } from '../api/personApi';
 import { fetchPersonFacts, type PersonFact } from '../api/personFactsApi';
 import { useAuth } from '../auth/AuthContext';
-import { canEditGenealogy } from '../auth/roles';
+import { canDeletePersonFacts, canEditGenealogy } from '../auth/roles';
 import { AddPersonFactForm, PersonFactsList } from '../components/PersonFactsWidgets';
 import { PersonProfileShell } from '../components/PersonProfileShell';
 import { SessionLoading } from '../components/SessionLoading';
@@ -20,6 +20,7 @@ export function PersonFactsPage() {
   const { id } = useParams<{ id: string }>();
   const { user } = useAuth();
   const canEdit = canEditGenealogy(user?.role);
+  const canDelete = canDeletePersonFacts(user?.role);
   const [person, setPerson] = useState<PersonDetail | null>(null);
   const [facts, setFacts] = useState<PersonFact[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -119,7 +120,7 @@ export function PersonFactsPage() {
         </Typography>
         <Typography component="div" sx={{ p: 2 }}>
           {canEdit ? <AddPersonFactForm personId={id} onAdded={reloadAll} /> : null}
-          <PersonFactsList facts={facts} />
+          <PersonFactsList facts={facts} personId={id} canDelete={canDelete} onDeleted={reloadAll} />
         </Typography>
       </Paper>
     </PersonProfileShell>
