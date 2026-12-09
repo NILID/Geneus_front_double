@@ -36,13 +36,10 @@ function ageLine(
   daysOffset: number,
 ): string {
   const years = ruYears(age);
-  if (deathDateUnknown) {
+  if (deceased || deathDateUnknown) {
     return `${years} со дня рождения`;
   }
   const past = daysOffset <= 0;
-  if (deceased) {
-    return past ? `исполнилось бы ${years}` : `могло бы исполниться ${years}`;
-  }
   return past ? `исполнилось ${years}` : `исполнится ${years}`;
 }
 

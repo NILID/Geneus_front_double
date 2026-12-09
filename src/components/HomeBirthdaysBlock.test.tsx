@@ -31,4 +31,23 @@ describe('HomeBirthdaysBlock', () => {
     expect(screen.getByText('100 лет со дня рождения')).toBeInTheDocument();
     expect(screen.queryByText(/исполнилось/)).not.toBeInTheDocument();
   });
+
+  it('shows years since birth for deceased people instead of hypothetical age', () => {
+    render(
+      <MemoryRouter>
+        <HomeBirthdaysBlock
+          birthdays={[
+            birthday({
+              first_name: 'Ушедший',
+              days_offset: 3,
+              deceased: true,
+            }),
+          ]}
+        />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByText('100 лет со дня рождения')).toBeInTheDocument();
+    expect(screen.queryByText(/могло бы исполниться/)).not.toBeInTheDocument();
+  });
 });
