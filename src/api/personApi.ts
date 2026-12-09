@@ -30,6 +30,7 @@ export interface PersonBirthdayRow {
   days_offset: number;
   age: number;
   deceased: boolean;
+  death_date_unknown: boolean;
 }
 
 export interface PersonDetail {
@@ -44,6 +45,7 @@ export interface PersonDetail {
   date_of_death: string | null;
   birth_date_year_only: boolean;
   death_date_year_only: boolean;
+  death_date_unknown: boolean;
   location_of_birth: string | null;
   location_of_death: string | null;
   birth_latitude: number | null;
@@ -93,6 +95,7 @@ function normalizePersonDetail(raw: PersonDetail): PersonDetail {
     ...raw,
     birth_date_year_only: Boolean(raw.birth_date_year_only),
     death_date_year_only: Boolean(raw.death_date_year_only),
+    death_date_unknown: Boolean(raw.death_date_unknown),
     birth_latitude: parseCoord(raw.birth_latitude as unknown),
     birth_longitude: parseCoord(raw.birth_longitude as unknown),
     death_latitude: parseCoord(raw.death_latitude as unknown),
@@ -206,6 +209,7 @@ export async function fetchUpcomingBirthdays(): Promise<PersonBirthdayRow[]> {
   return o.birthdays.map((row) => ({
     ...row,
     deceased: Boolean(row.deceased),
+    death_date_unknown: Boolean(row.death_date_unknown),
     days_offset: Number(row.days_offset),
     age: Number(row.age),
   }));
@@ -248,6 +252,7 @@ export interface PersonUpdateInput {
   date_of_death: string | null;
   birth_date_year_only: boolean;
   death_date_year_only: boolean;
+  death_date_unknown: boolean;
   location_of_birth: string | null;
   location_of_death: string | null;
   birth_latitude: number | null;
@@ -296,6 +301,7 @@ function appendPersonFormData(fd: FormData, input: PersonUpdateInput) {
   p('date_of_death', dateInputToApi(input.date_of_death) ?? '');
   p('birth_date_year_only', input.birth_date_year_only ? '1' : '0');
   p('death_date_year_only', input.death_date_year_only ? '1' : '0');
+  p('death_date_unknown', input.death_date_unknown ? '1' : '0');
   p('location_of_birth', trimToNull(input.location_of_birth) ?? '');
   p('location_of_death', trimToNull(input.location_of_death) ?? '');
   appendCoord(fd, 'birth_latitude', input.birth_latitude);
@@ -349,6 +355,7 @@ export async function updatePerson(
               date_of_death: dateInputToApi(input.date_of_death),
               birth_date_year_only: input.birth_date_year_only,
               death_date_year_only: input.death_date_year_only,
+              death_date_unknown: input.death_date_unknown,
               location_of_birth: trimToNull(input.location_of_birth),
               location_of_death: trimToNull(input.location_of_death),
               birth_latitude: input.birth_latitude,

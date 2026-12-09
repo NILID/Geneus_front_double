@@ -29,8 +29,16 @@ function birthdayDayLabel(daysOffset: number): string {
   return `через ${ruDaysAfter(daysOffset)}`;
 }
 
-function ageLine(age: number, deceased: boolean, daysOffset: number): string {
+function ageLine(
+  age: number,
+  deceased: boolean,
+  deathDateUnknown: boolean,
+  daysOffset: number,
+): string {
   const years = ruYears(age);
+  if (deathDateUnknown) {
+    return `${years} со дня рождения`;
+  }
   const past = daysOffset <= 0;
   if (deceased) {
     return past ? `исполнилось бы ${years}` : `могло бы исполниться ${years}`;
@@ -159,10 +167,12 @@ export function HomeBirthdaysBlock({ birthdays }: { birthdays: PersonBirthdayRow
                         </Typography>
                         <Typography
                           variant="body2"
-                          color={p.deceased ? 'text.secondary' : 'text.primary'}
-                          sx={{ fontStyle: p.deceased ? 'italic' : 'normal' }}
+                          color={
+                            p.deceased || p.death_date_unknown ? 'text.secondary' : 'text.primary'
+                          }
+                          sx={{ fontStyle: p.deceased || p.death_date_unknown ? 'italic' : 'normal' }}
                         >
-                          {ageLine(p.age, p.deceased, offset)}
+                          {ageLine(p.age, p.deceased, p.death_date_unknown, offset)}
                         </Typography>
                       </Box>
                     </Stack>

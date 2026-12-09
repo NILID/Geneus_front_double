@@ -32,9 +32,14 @@ function deathYearFromChartData(data: Record<string, unknown>): string | null {
  * — both dates: "1910 - 2000"
  * — birth only: "род. 1910"
  * — death only: "ум. 2000"
+ * — death date unknown and birth known: "1910 - ...."
+ * — death date unknown and birth unknown: ""
  */
 export function formatFamilyChartYearLine(data: Record<string, unknown>): string {
   const birth = extractGenealogyYear(data['birthday'] as string | undefined);
+  if (Boolean(data['death_date_unknown'])) {
+    return birth ? `${birth} - ....` : '';
+  }
   const death = deathYearFromChartData(data);
   if (birth && death) {
     return `${birth} - ${death}`;

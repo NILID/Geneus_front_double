@@ -67,6 +67,7 @@ export function EditPersonPage() {
   const [dateOfDeath, setDateOfDeath] = useState('');
   const [birthYearOnly, setBirthYearOnly] = useState(false);
   const [deathYearOnly, setDeathYearOnly] = useState(false);
+  const [deathUnknown, setDeathUnknown] = useState(false);
   const [birthYearInput, setBirthYearInput] = useState('');
   const [deathYearInput, setDeathYearInput] = useState('');
 
@@ -103,11 +104,14 @@ export function EditPersonPage() {
         setGender(p.gender);
         setBio(p.bio ?? '');
         setBirthYearOnly(Boolean(p.birth_date_year_only));
-        setDeathYearOnly(Boolean(p.death_date_year_only));
+        setDeathUnknown(Boolean(p.death_date_unknown));
+        setDeathYearOnly(Boolean(p.death_date_year_only) && !p.death_date_unknown);
         setDateOfBirth(isoToDateInput(p.date_of_birth));
-        setDateOfDeath(isoToDateInput(p.date_of_death));
+        setDateOfDeath(p.death_date_unknown ? '' : isoToDateInput(p.date_of_death));
         setBirthYearInput(extractGenealogyYear(p.date_of_birth ?? '') ?? '');
-        setDeathYearInput(extractGenealogyYear(p.date_of_death ?? '') ?? '');
+        setDeathYearInput(
+          p.death_date_unknown ? '' : (extractGenealogyYear(p.date_of_death ?? '') ?? ''),
+        );
 
         const bLabel = p.location_of_birth ?? '';
         setBirthInput(bLabel);
@@ -230,7 +234,7 @@ export function EditPersonPage() {
         return;
       }
     }
-    if (deathYearOnly) {
+    if (!deathUnknown && deathYearOnly) {
       if (!dateOfDeath || !/^\d{4}-01-01$/.test(dateOfDeath)) {
         setSaveError('Укажите четырёхзначный год смерти (режим «известен только год»).');
         return;
@@ -279,9 +283,10 @@ export function EditPersonPage() {
       gender,
       bio: bio || null,
       date_of_birth: dateOfBirth || null,
-      date_of_death: dateOfDeath || null,
+      date_of_death: deathUnknown ? null : dateOfDeath || null,
       birth_date_year_only: birthYearOnly,
-      death_date_year_only: deathYearOnly,
+      death_date_year_only: deathUnknown ? false : deathYearOnly,
+      death_date_unknown: deathUnknown,
       location_of_birth: birthText || null,
       location_of_death: deathText || null,
       birth_latitude,
@@ -524,6 +529,7 @@ export function EditPersonPage() {
                   label="Год смерти"
                   name="death_year"
                   value={deathYearInput}
+                  disabled={deathUnknown}
                   onChange={(e) => {
                     const digits = e.target.value.replace(/\D/g, '').slice(0, 4);
                     setDeathYearInput(digits);
@@ -546,6 +552,7 @@ export function EditPersonPage() {
                   name="date_of_death"
                   type="date"
                   value={dateOfDeath}
+                  disabled={deathUnknown}
                   onChange={(e) => setDateOfDeath(e.target.value)}
                   fullWidth
                   slotProps={{ inputLabel: { shrink: true } }}
@@ -556,6 +563,7 @@ export function EditPersonPage() {
                 control={
                   <Checkbox
                     checked={deathYearOnly}
+                    disabled={deathUnknown}
                     onChange={(_, checked) => {
                       setDeathYearOnly(checked);
                       if (checked) {
@@ -572,6 +580,23 @@ export function EditPersonPage() {
                   />
                 }
                 label="Известен только год смерти (день и месяц неизвестны)"
+              />
+              <FormControlLabel
+                sx={{ mt: 0.5, alignItems: 'flex-start', ml: 0 }}
+                control={
+                  <Checkbox
+                    checked={deathUnknown}
+                    onChange={(_, checked) => {
+                      setDeathUnknown(checked);
+                      if (checked) {
+                        setDeathYearOnly(false);
+                        setDateOfDeath('');
+                        setDeathYearInput('');
+                      }
+                    }}
+                  />
+                }
+                label="Дата смерти неизвестно"
               />
             </Box>
 

@@ -254,6 +254,7 @@ export function PersonPage() {
   const hasDetails =
     Boolean(person.date_of_birth) ||
     Boolean(person.date_of_death) ||
+    Boolean(person.death_date_unknown) ||
     Boolean(person.location_of_birth) ||
     Boolean(person.location_of_death) ||
     Boolean(person.bio);
@@ -302,15 +303,19 @@ export function PersonPage() {
                     value={formatPersonGenealogyDate(person.date_of_birth, person.birth_date_year_only)}
                   />
                 )}
-                {person.date_of_death && (
+                {(person.date_of_death || person.death_date_unknown) && (
                   <PersonDetailRow
                     label="Дата смерти"
-                    value={deathDateWithLifespan(
-                      person.date_of_birth,
-                      person.date_of_death,
-                      person.birth_date_year_only,
-                      person.death_date_year_only,
-                    )}
+                    value={
+                      person.death_date_unknown
+                        ? 'неизвестно'
+                        : deathDateWithLifespan(
+                            person.date_of_birth,
+                            person.date_of_death,
+                            person.birth_date_year_only,
+                            person.death_date_year_only,
+                          )
+                    }
                   />
                 )}
                 {person.location_of_birth && (

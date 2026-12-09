@@ -1,4 +1,24 @@
-import { formatLifespanAgeNote } from './genealogyDateFormat';
+import { formatFamilyChartYearLine, formatLifespanAgeNote } from './genealogyDateFormat';
+
+describe('formatFamilyChartYearLine', () => {
+  it('shows years for known dates', () => {
+    expect(formatFamilyChartYearLine({ birthday: '1910-05-01', death: '2000-01-01' })).toBe(
+      '1910 - 2000',
+    );
+    expect(formatFamilyChartYearLine({ birthday: '1910-05-01' })).toBe('род. 1910');
+    expect(formatFamilyChartYearLine({ death: '2000-01-01' })).toBe('ум. 2000');
+  });
+
+  it('shows dots for an unknown death date when birth year is known', () => {
+    expect(
+      formatFamilyChartYearLine({ birthday: '1900-05-01', death_date_unknown: true }),
+    ).toBe('1900 - ....');
+  });
+
+  it('shows nothing for an unknown death date when birth date is unknown', () => {
+    expect(formatFamilyChartYearLine({ death_date_unknown: true })).toBe('');
+  });
+});
 
 describe('formatLifespanAgeNote', () => {
   it('shows completed years when both dates are full', () => {
