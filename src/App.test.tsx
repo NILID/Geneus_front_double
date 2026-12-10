@@ -74,7 +74,7 @@ test('loads chart and renders editor placeholder when authenticated', async () =
   render(
     <ThemeProvider theme={appTheme}>
       <CssBaseline />
-      <MemoryRouter initialEntries={['/']}>
+      <MemoryRouter initialEntries={['/tree']}>
         <App />
       </MemoryRouter>
     </ThemeProvider>,
