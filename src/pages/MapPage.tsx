@@ -8,6 +8,7 @@ import Paper from '@mui/material/Paper';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import FiberManualRecordIcon from '@mui/icons-material/FiberManualRecord';
+import { MarkerClusterer } from '@googlemaps/markerclusterer';
 import {
   fetchPeopleMapLocations,
   personDisplayName,
@@ -19,7 +20,10 @@ import { buildMapInfoWindowHtml } from '../lib/mapInfoWindow';
 import {
   BIRTH_MARKER_COLOR,
   DEATH_MARKER_COLOR,
+  MIXED_MARKER_COLOR,
+  personMapClusterRenderer,
   personMapMarkerIcon,
+  rememberPersonMapMarkerKind,
 } from '../lib/mapMarkers';
 
 const DEFAULT_CENTER = { lat: 55.751574, lng: 37.573856 };
@@ -37,6 +41,7 @@ type MapMarkerEntry = {
 export function MapPage() {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<google.maps.Map | null>(null);
+  const clustererRef = useRef<MarkerClusterer | null>(null);
   const markersRef = useRef<MapMarkerEntry[]>([]);
   const [mapReady, setMapReady] = useState(false);
   const [mapLoadError, setMapLoadError] = useState<string | null>(null);
@@ -97,6 +102,10 @@ export function MapPage() {
           fullscreenControl: true,
         });
         mapRef.current = map;
+        clustererRef.current = new MarkerClusterer({
+          map,
+          renderer: personMapClusterRenderer(g),
+        });
         setMapReady(true);
         setMapLoadError(null);
       })
@@ -108,11 +117,13 @@ export function MapPage() {
 
     return () => {
       cancelled = true;
-      for (const { marker, infoWindow } of markersRef.current) {
+      for (const { infoWindow } of markersRef.current) {
         infoWindow.close();
-        marker.setMap(null);
       }
       markersRef.current = [];
+      clustererRef.current?.clearMarkers();
+      clustererRef.current?.setMap(null);
+      clustererRef.current = null;
       mapRef.current = null;
       setMapReady(false);
     };
@@ -134,15 +145,17 @@ export function MapPage() {
 
   useEffect(() => {
     const map = mapRef.current;
-    if (!mapReady || !map) {
+    const clusterer = clustererRef.current;
+    if (!mapReady || !map || !clusterer) {
       return;
     }
 
-    for (const { marker, infoWindow } of markersRef.current) {
+    for (const { infoWindow } of markersRef.current) {
       infoWindow.close();
-      marker.setMap(null);
     }
+    clusterer.clearMarkers();
     markersRef.current = [];
+    const clusterMarkers: google.maps.Marker[] = [];
 
     const visible = people.filter((p) => filterIds.length === 0 || filterIds.includes(p.id));
     const bounds = new google.maps.LatLngBounds();
@@ -163,11 +176,11 @@ export function MapPage() {
         kind === 'birth' ? person.location_of_birth?.trim() : person.location_of_death?.trim();
       const caption = place ? `${name} — ${kind === 'birth' ? 'рождение' : 'смерть'} (${place})` : `${name} — ${kind === 'birth' ? 'рождение' : 'смерть'}`;
       const marker = new google.maps.Marker({
-        map,
         position,
         icon: personMapMarkerIcon(google, color),
         title: caption,
       });
+      rememberPersonMapMarkerKind(marker, kind);
       const infoWindow = new google.maps.InfoWindow({
         content: buildMapInfoWindowHtml({
           personId: person.id,
@@ -186,6 +199,7 @@ export function MapPage() {
         infoWindow.open({ map, anchor: marker });
       });
       markersRef.current.push({ marker, infoWindow });
+      clusterMarkers.push(marker);
     };
 
     for (const p of visible) {
@@ -196,6 +210,8 @@ export function MapPage() {
         addMarker(p.death_latitude, p.death_longitude, DEATH_MARKER_COLOR, p, 'death');
       }
     }
+
+    clusterer.addMarkers(clusterMarkers);
 
     if (!hasPoint) {
       map.setCenter(DEFAULT_CENTER);
@@ -284,6 +300,12 @@ export function MapPage() {
             <FiberManualRecordIcon sx={{ fontSize: 14, color: DEATH_MARKER_COLOR }} aria-hidden />
             <Typography variant="caption" color="text.secondary" component="span">
               — место смерти
+            </Typography>
+          </Box>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+            <FiberManualRecordIcon sx={{ fontSize: 14, color: MIXED_MARKER_COLOR }} aria-hidden />
+            <Typography variant="caption" color="text.secondary" component="span">
+              — смешанное скопление
             </Typography>
           </Box>
         </Box>
