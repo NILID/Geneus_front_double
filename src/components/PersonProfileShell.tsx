@@ -49,7 +49,11 @@ export function PersonProfileShell({
   const base = `/person/${encodeURIComponent(personId)}`;
   const isEditMode = activeTab === 'edit';
   const avatarUrl = resolveRailsBlobUrl(person.avatar_url);
+  const avatarThumbnailUrl = resolveRailsBlobUrl(
+    person.avatar_thumbnail_url ?? person.avatar_url,
+  );
   const displayName = personDisplayName(person);
+  const fullAvatarUrl = avatarUrl ?? avatarThumbnailUrl;
   const [avatarViewerOpen, setAvatarViewerOpen] = useState(false);
 
   const avatarSx = isEditMode
@@ -70,8 +74,8 @@ export function PersonProfileShell({
       };
 
   const avatarNode = (
-    <MuiAvatar src={avatarUrl ?? undefined} alt={displayName} sx={avatarSx}>
-      {avatarUrl ? null : personAvatarFallback(person)}
+    <MuiAvatar src={avatarThumbnailUrl ?? undefined} alt={displayName} sx={avatarSx}>
+      {avatarThumbnailUrl ? null : personAvatarFallback(person)}
     </MuiAvatar>
   );
 
@@ -124,7 +128,7 @@ export function PersonProfileShell({
                   width: isEditMode ? undefined : { xs: '100%', sm: 'auto' },
                 }}
               >
-                {avatarUrl ? (
+                {fullAvatarUrl ? (
                   <Box
                     component="button"
                     type="button"
@@ -249,11 +253,11 @@ export function PersonProfileShell({
         {children}
       </Box>
 
-      {avatarUrl ? (
+      {fullAvatarUrl ? (
         <ImageLightboxModal
           open={avatarViewerOpen}
           onClose={() => setAvatarViewerOpen(false)}
-          imageUrl={avatarUrl}
+          imageUrl={fullAvatarUrl}
           alt={displayName}
         />
       ) : null}

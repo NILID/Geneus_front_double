@@ -17,6 +17,8 @@ export interface PersonHomeRow {
   first_name: string;
   last_name: string | null;
   avatar_url: string | null;
+  /** Уменьшенная копия аватара (160×160). */
+  avatar_thumbnail_url?: string | null;
   updated_at: string;
 }
 
@@ -27,6 +29,8 @@ export interface PersonBirthdayRow {
   first_name: string;
   last_name: string | null;
   avatar_url: string | null;
+  /** Уменьшенная копия аватара (160×160). */
+  avatar_thumbnail_url?: string | null;
   days_offset: number;
   age: number;
   deceased: boolean;
@@ -53,6 +57,8 @@ export interface PersonDetail {
   death_latitude: number | null;
   death_longitude: number | null;
   avatar_url: string | null;
+  /** Уменьшенная копия аватара (160×160). */
+  avatar_thumbnail_url?: string | null;
   parents: PersonSummary[];
   partners: PersonSummary[];
   children: PersonSummary[];
@@ -68,6 +74,8 @@ export interface PersonMapLocation {
   first_name: string;
   last_name: string | null;
   avatar_url: string | null;
+  /** Уменьшенная копия аватара (160×160). */
+  avatar_thumbnail_url?: string | null;
   location_of_birth: string | null;
   location_of_death: string | null;
   birth_latitude: number | null;

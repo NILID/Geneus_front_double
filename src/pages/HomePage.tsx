@@ -492,7 +492,9 @@ export function HomePage() {
                         >
                           <Stack direction="row" spacing={2} sx={{ p: 2, alignItems: 'center' }}>
                             <Avatar
-                              src={resolveRailsBlobUrl(p.avatar_url)}
+                              src={resolveRailsBlobUrl(
+                                p.avatar_thumbnail_url ?? p.avatar_url,
+                              )}
                               alt={personDisplayName(p)}
                               sx={{ width: 56, height: 56 }}
                             >

@@ -176,6 +176,11 @@ export function EditPersonPage() {
       avatar_url:
         avatarPreview ??
         (removeAvatar ? null : (avatarUrl ?? personRecord.avatar_url)),
+      avatar_thumbnail_url:
+        avatarPreview ??
+        (removeAvatar
+          ? null
+          : (personRecord.avatar_thumbnail_url ?? avatarUrl ?? personRecord.avatar_url)),
     };
   }, [personRecord, firstName, lastName, avatarPreview, avatarUrl, removeAvatar]);
 
@@ -217,7 +222,12 @@ export function EditPersonPage() {
   }
 
   const displayedAvatarSrc =
-    avatarPreview ?? (removeAvatar ? null : resolveRailsBlobUrl(avatarUrl));
+    avatarPreview ??
+    (removeAvatar
+      ? null
+      : resolveRailsBlobUrl(
+          personRecord?.avatar_thumbnail_url ?? avatarUrl,
+        ));
   const hasSavedAvatar = Boolean(avatarUrl) && !removeAvatar;
   const hasVisibleAvatar = Boolean(displayedAvatarSrc);
 

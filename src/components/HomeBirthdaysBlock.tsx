@@ -147,7 +147,9 @@ export function HomeBirthdaysBlock({ birthdays }: { birthdays: PersonBirthdayRow
                   >
                     <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
                       <Avatar
-                        src={resolveRailsBlobUrl(p.avatar_url)}
+                        src={resolveRailsBlobUrl(
+                          p.avatar_thumbnail_url ?? p.avatar_url,
+                        )}
                         alt={personDisplayName(p)}
                         sx={{
                           width: 48,

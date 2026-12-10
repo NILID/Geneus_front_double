@@ -174,7 +174,9 @@ export function MapPage() {
           name,
           kind,
           place: place || undefined,
-          avatarUrl: resolveRailsBlobUrl(person.avatar_url),
+          avatarUrl: resolveRailsBlobUrl(
+            person.avatar_thumbnail_url ?? person.avatar_url,
+          ),
         }),
       });
       marker.addListener('click', () => {
