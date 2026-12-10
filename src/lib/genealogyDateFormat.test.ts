@@ -1,4 +1,9 @@
-import { formatFamilyChartYearLine, formatLifespanAgeNote } from './genealogyDateFormat';
+import {
+  formatFamilyChartYearLine,
+  formatLifespanAgeNote,
+  isDateAfterToday,
+  todayIsoDate,
+} from './genealogyDateFormat';
 
 describe('formatFamilyChartYearLine', () => {
   it('shows years for known dates', () => {
@@ -17,6 +22,29 @@ describe('formatFamilyChartYearLine', () => {
 
   it('shows nothing for an unknown death date when birth date is unknown', () => {
     expect(formatFamilyChartYearLine({ death_date_unknown: true })).toBe('');
+  });
+});
+
+describe('todayIsoDate', () => {
+  it('formats the local calendar date as YYYY-MM-DD', () => {
+    expect(todayIsoDate(new Date(2026, 2, 10))).toBe('2026-03-10');
+    expect(todayIsoDate(new Date(2026, 0, 5))).toBe('2026-01-05');
+  });
+});
+
+describe('isDateAfterToday', () => {
+  it('is true only for dates later than today', () => {
+    expect(isDateAfterToday('2026-03-20', '2026-03-10')).toBe(true);
+    expect(isDateAfterToday('2026-03-10', '2026-03-10')).toBe(false);
+    expect(isDateAfterToday('2026-03-09', '2026-03-10')).toBe(false);
+    expect(isDateAfterToday('2027-01-01', '2026-12-31')).toBe(true);
+  });
+
+  it('returns false for empty or invalid values', () => {
+    expect(isDateAfterToday('', '2026-03-10')).toBe(false);
+    expect(isDateAfterToday(null, '2026-03-10')).toBe(false);
+    expect(isDateAfterToday(undefined, '2026-03-10')).toBe(false);
+    expect(isDateAfterToday('not-a-date', '2026-03-10')).toBe(false);
   });
 });
 

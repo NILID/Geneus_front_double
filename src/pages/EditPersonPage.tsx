@@ -29,7 +29,7 @@ import { PersonProfileShell } from '../components/PersonProfileShell';
 import { PlaceAutocomplete } from '../components/PlaceAutocomplete';
 import { SettlementMapPicker } from '../components/SettlementMapPicker';
 import type { PlaceSuggestion } from '../lib/placeGeocode';
-import { extractGenealogyYear } from '../lib/genealogyDateFormat';
+import { extractGenealogyYear, isDateAfterToday, todayIsoDate } from '../lib/genealogyDateFormat';
 import { buildFamilyTreeHref } from '../lib/familyChartNavigation';
 import { resolvePlaceCoordinates } from '../lib/placeGeocode';
 import { SessionLoading } from '../components/SessionLoading';
@@ -230,6 +230,7 @@ export function EditPersonPage() {
         ));
   const hasSavedAvatar = Boolean(avatarUrl) && !removeAvatar;
   const hasVisibleAvatar = Boolean(displayedAvatarSrc);
+  const todayIso = todayIsoDate();
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -237,6 +238,16 @@ export function EditPersonPage() {
       return;
     }
     setSaveError(null);
+
+    const todayIso = todayIsoDate();
+    if (isDateAfterToday(dateOfBirth, todayIso)) {
+      setSaveError('Дата рождения не может быть позже сегодняшней.');
+      return;
+    }
+    if (!deathUnknown && isDateAfterToday(dateOfDeath, todayIso)) {
+      setSaveError('Дата смерти не может быть позже сегодняшней.');
+      return;
+    }
 
     if (birthYearOnly) {
       if (!dateOfBirth || !/^\d{4}-01-01$/.test(dateOfBirth)) {
@@ -506,7 +517,10 @@ export function EditPersonPage() {
                   value={dateOfBirth}
                   onChange={(e) => setDateOfBirth(e.target.value)}
                   fullWidth
-                  slotProps={{ inputLabel: { shrink: true } }}
+                  slotProps={{
+                    inputLabel: { shrink: true },
+                    htmlInput: { max: todayIso },
+                  }}
                 />
               )}
               <FormControlLabel
@@ -565,7 +579,10 @@ export function EditPersonPage() {
                   disabled={deathUnknown}
                   onChange={(e) => setDateOfDeath(e.target.value)}
                   fullWidth
-                  slotProps={{ inputLabel: { shrink: true } }}
+                  slotProps={{
+                    inputLabel: { shrink: true },
+                    htmlInput: { max: todayIso },
+                  }}
                 />
               )}
               <FormControlLabel

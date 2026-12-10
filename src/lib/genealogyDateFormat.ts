@@ -149,6 +149,32 @@ function parseIsoDateParts(
   return { year, month, day };
 }
 
+/** Локальная календарная дата в формате YYYY-MM-DD (для `max` у input[type=date] и сравнений). */
+export function todayIsoDate(date: Date = new Date()): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+/** true, если ISO-дата позже сегодняшней (по локальному календарю). */
+export function isDateAfterToday(
+  value: string | null | undefined,
+  today: string = todayIsoDate(),
+): boolean {
+  if (!value) {
+    return false;
+  }
+  const date = parseIsoDateParts(value);
+  const todayParts = parseIsoDateParts(today);
+  if (!date || !todayParts) {
+    return false;
+  }
+  const dateUtc = Date.UTC(date.year, date.month - 1, date.day);
+  const todayUtc = Date.UTC(todayParts.year, todayParts.month - 1, todayParts.day);
+  return dateUtc > todayUtc;
+}
+
 function daysBetweenDates(
   birth: { year: number; month: number; day: number },
   death: { year: number; month: number; day: number },
