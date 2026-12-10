@@ -175,6 +175,40 @@ export function isDateAfterToday(
   return dateUtc > todayUtc;
 }
 
+/**
+ * true, если дата/год смерти раньше даты/года рождения.
+ * Если хотя бы одна из дат задана «только годом», сравниваются годы.
+ */
+export function isDeathDateBeforeBirth(
+  birthIso: string | null | undefined,
+  deathIso: string | null | undefined,
+  birthYearOnly: boolean | null | undefined,
+  deathYearOnly: boolean | null | undefined,
+): boolean {
+  if (!birthIso || !deathIso) {
+    return false;
+  }
+
+  if (birthYearOnly || deathYearOnly) {
+    const birthYear = extractGenealogyYear(birthIso);
+    const deathYear = extractGenealogyYear(deathIso);
+    if (!birthYear || !deathYear) {
+      return false;
+    }
+    return Number(deathYear) < Number(birthYear);
+  }
+
+  const birth = parseIsoDateParts(birthIso);
+  const death = parseIsoDateParts(deathIso);
+  if (!birth || !death) {
+    return false;
+  }
+  return (
+    Date.UTC(death.year, death.month - 1, death.day) <
+    Date.UTC(birth.year, birth.month - 1, birth.day)
+  );
+}
+
 function daysBetweenDates(
   birth: { year: number; month: number; day: number },
   death: { year: number; month: number; day: number },

@@ -29,7 +29,12 @@ import { PersonProfileShell } from '../components/PersonProfileShell';
 import { PlaceAutocomplete } from '../components/PlaceAutocomplete';
 import { SettlementMapPicker } from '../components/SettlementMapPicker';
 import type { PlaceSuggestion } from '../lib/placeGeocode';
-import { extractGenealogyYear, isDateAfterToday, todayIsoDate } from '../lib/genealogyDateFormat';
+import {
+  extractGenealogyYear,
+  isDateAfterToday,
+  isDeathDateBeforeBirth,
+  todayIsoDate,
+} from '../lib/genealogyDateFormat';
 import { buildFamilyTreeHref } from '../lib/familyChartNavigation';
 import { resolvePlaceCoordinates } from '../lib/placeGeocode';
 import { SessionLoading } from '../components/SessionLoading';
@@ -246,6 +251,13 @@ export function EditPersonPage() {
     }
     if (!deathUnknown && isDateAfterToday(dateOfDeath, todayIso)) {
       setSaveError('Дата смерти не может быть позже сегодняшней.');
+      return;
+    }
+    if (
+      !deathUnknown &&
+      isDeathDateBeforeBirth(dateOfBirth, dateOfDeath, birthYearOnly, deathYearOnly)
+    ) {
+      setSaveError('Дата смерти не может быть раньше даты рождения.');
       return;
     }
 

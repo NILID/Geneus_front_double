@@ -2,6 +2,7 @@ import {
   formatFamilyChartYearLine,
   formatLifespanAgeNote,
   isDateAfterToday,
+  isDeathDateBeforeBirth,
   todayIsoDate,
 } from './genealogyDateFormat';
 
@@ -45,6 +46,29 @@ describe('isDateAfterToday', () => {
     expect(isDateAfterToday(null, '2026-03-10')).toBe(false);
     expect(isDateAfterToday(undefined, '2026-03-10')).toBe(false);
     expect(isDateAfterToday('not-a-date', '2026-03-10')).toBe(false);
+  });
+});
+
+describe('isDeathDateBeforeBirth', () => {
+  it('compares full dates', () => {
+    expect(isDeathDateBeforeBirth('1990-05-01', '1989-05-01', false, false)).toBe(true);
+    expect(isDeathDateBeforeBirth('1990-05-01', '1990-05-01', false, false)).toBe(false);
+    expect(isDeathDateBeforeBirth('1990-05-01', '1990-05-02', false, false)).toBe(false);
+  });
+
+  it('compares years when either date is year-only', () => {
+    expect(isDeathDateBeforeBirth('1990-01-01', '1989-01-01', true, true)).toBe(true);
+    expect(isDeathDateBeforeBirth('1990-01-01', '1990-01-01', true, true)).toBe(false);
+    expect(isDeathDateBeforeBirth('1990-01-01', '1989-12-31', true, false)).toBe(true);
+    expect(isDeathDateBeforeBirth('1990-01-01', '1990-12-31', true, false)).toBe(false);
+    expect(isDeathDateBeforeBirth('1990-12-31', '1990-01-01', false, true)).toBe(false);
+  });
+
+  it('returns false when a date is missing or invalid', () => {
+    expect(isDeathDateBeforeBirth(null, '1989-05-01', false, false)).toBe(false);
+    expect(isDeathDateBeforeBirth('1990-05-01', null, false, false)).toBe(false);
+    expect(isDeathDateBeforeBirth('', '', false, false)).toBe(false);
+    expect(isDeathDateBeforeBirth('not-a-date', '1989-05-01', false, false)).toBe(false);
   });
 });
 
