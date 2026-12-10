@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Alert from '@mui/material/Alert';
 import Autocomplete from '@mui/material/Autocomplete';
 import Box from '@mui/material/Box';
@@ -6,9 +6,17 @@ import Checkbox from '@mui/material/Checkbox';
 import CircularProgress from '@mui/material/CircularProgress';
 import Paper from '@mui/material/Paper';
 import TextField from '@mui/material/TextField';
+import ToggleButton from '@mui/material/ToggleButton';
+import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import Typography from '@mui/material/Typography';
 import FiberManualRecordIcon from '@mui/icons-material/FiberManualRecord';
-import { MarkerClusterer } from '@googlemaps/markerclusterer';
+import MapIcon from '@mui/icons-material/Map';
+import SatelliteAltIcon from '@mui/icons-material/SatelliteAlt';
+import {
+  defaultOnClusterClickHandler,
+  MarkerClusterer,
+  type Cluster,
+} from '@googlemaps/markerclusterer';
 import {
   fetchPeopleMapLocations,
   personDisplayName,
@@ -16,12 +24,19 @@ import {
 } from '../api/personApi';
 import { resolveRailsBlobUrl } from '../api/assetUrls';
 import { getGoogleMapsApiKey, loadGoogleMaps } from '../lib/googleMapsLoader';
-import { buildMapInfoWindowHtml } from '../lib/mapInfoWindow';
+import { buildMapGroupInfoWindowHtml, buildMapInfoWindowHtml } from '../lib/mapInfoWindow';
+import {
+  markerCoordinateKey,
+  spiderfyOffsets,
+  spiderfyRadius,
+  spreadLatLngs,
+} from '../lib/mapMarkerGroups';
 import {
   BIRTH_MARKER_COLOR,
   DEATH_MARKER_COLOR,
   MIXED_MARKER_COLOR,
   personMapClusterRenderer,
+  personMapMarkerColor,
   personMapMarkerIcon,
   rememberPersonMapMarkerKind,
 } from '../lib/mapMarkers';
@@ -30,25 +45,240 @@ const DEFAULT_CENTER = { lat: 55.751574, lng: 37.573856 };
 const DEFAULT_ZOOM = 5;
 const FIT_BOUNDS_PADDING = 48;
 const FIT_BOUNDS_MAX_ZOOM = 14;
+const SPIDERFY_MAX_MARKERS = 8;
+const SPIDERFY_MIN_ZOOM = 14;
 
 type PersonOption = { id: number; label: string };
 
 type MapMarkerEntry = {
   marker: google.maps.Marker;
   infoWindow: google.maps.InfoWindow;
+  personId: number;
+  name: string;
+  kind: 'birth' | 'death';
+  place?: string;
+  avatarUrl?: string;
+  positionKey: string;
 };
+
+type SpiderfyState = {
+  markers: google.maps.Marker[];
+  lines: google.maps.Polyline[];
+  listeners: google.maps.MapsEventListener[];
+};
+
+/** HYBRID — спутниковые снимки с подписями населённых пунктов и дорогами. */
+type MapViewType = 'roadmap' | 'hybrid';
 
 export function MapPage() {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<google.maps.Map | null>(null);
   const clustererRef = useRef<MarkerClusterer | null>(null);
   const markersRef = useRef<MapMarkerEntry[]>([]);
+  const coordinateGroupsRef = useRef<Map<string, MapMarkerEntry[]>>(new Map());
+  const entriesByMarkerRef = useRef(new WeakMap<google.maps.Marker, MapMarkerEntry>());
+  const groupInfoWindowRef = useRef<google.maps.InfoWindow | null>(null);
+  const spiderfyRef = useRef<SpiderfyState | null>(null);
   const [mapReady, setMapReady] = useState(false);
   const [mapLoadError, setMapLoadError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [people, setPeople] = useState<PersonMapLocation[]>([]);
   const [loadingPeople, setLoadingPeople] = useState(true);
   const [filterIds, setFilterIds] = useState<number[]>([]);
+  const [mapView, setMapView] = useState<MapViewType>('roadmap');
+
+  const handleMapViewChange = useCallback(
+    (_event: React.MouseEvent<HTMLElement>, next: MapViewType | null) => {
+      if (next) {
+        setMapView(next);
+      }
+    },
+    [],
+  );
+
+  const closeInfoWindows = useCallback(() => {
+    for (const entry of markersRef.current) {
+      entry.infoWindow.close();
+    }
+    groupInfoWindowRef.current?.close();
+  }, []);
+
+  const closeSpiderfy = useCallback(() => {
+    const spiderfy = spiderfyRef.current;
+    if (!spiderfy) {
+      return;
+    }
+    for (const listener of spiderfy.listeners) {
+      listener.remove();
+    }
+    for (const marker of spiderfy.markers) {
+      marker.setMap(null);
+    }
+    for (const line of spiderfy.lines) {
+      line.setMap(null);
+    }
+    spiderfyRef.current = null;
+    closeInfoWindows();
+  }, [closeInfoWindows]);
+
+  const showGroupList = useCallback(
+    (
+      group: MapMarkerEntry[],
+      anchor?: google.maps.MVCObject | null,
+      position?: google.maps.LatLng | null,
+    ) => {
+      const map = mapRef.current;
+      if (!map || group.length === 0) {
+        return;
+      }
+      closeSpiderfy();
+      closeInfoWindows();
+      const infoWindow = groupInfoWindowRef.current ?? new google.maps.InfoWindow();
+      groupInfoWindowRef.current = infoWindow;
+      infoWindow.setContent(
+        buildMapGroupInfoWindowHtml(
+          group.map((entry) => ({
+            personId: entry.personId,
+            name: entry.name,
+            kind: entry.kind,
+            place: entry.place,
+            avatarUrl: entry.avatarUrl,
+          })),
+        ),
+      );
+      if (anchor) {
+        infoWindow.open({ map, anchor });
+      } else if (position) {
+        infoWindow.setPosition(position);
+        infoWindow.open({ map });
+      }
+    },
+    [closeInfoWindows, closeSpiderfy],
+  );
+
+  const openSpiderfy = useCallback(
+    (group: MapMarkerEntry[]) => {
+      const map = mapRef.current;
+      const center = group[0]?.marker.getPosition();
+      if (!map || !center || group.length === 0) {
+        return;
+      }
+
+      closeSpiderfy();
+      closeInfoWindows();
+
+      const offsets = spiderfyOffsets(group.length, spiderfyRadius(group.length));
+      const positions = spreadLatLngs(map, center, offsets);
+      if (!positions) {
+        showGroupList(group, group[0].marker);
+        return;
+      }
+
+      const markers: google.maps.Marker[] = [];
+      const lines: google.maps.Polyline[] = [];
+
+      group.forEach((entry, index) => {
+        const position = positions[index];
+        const color = personMapMarkerColor(entry.kind);
+        const marker = new google.maps.Marker({
+          map,
+          position,
+          icon: entry.marker.getIcon() ?? personMapMarkerIcon(google, color),
+          title: entry.marker.getTitle() ?? entry.name,
+          zIndex: 2000 + index,
+        });
+        marker.addListener('click', () => {
+          closeInfoWindows();
+          entry.infoWindow.open({ map, anchor: marker });
+        });
+        markers.push(marker);
+        lines.push(
+          new google.maps.Polyline({
+            map,
+            path: [center, position],
+            strokeColor: color,
+            strokeOpacity: 0.5,
+            strokeWeight: 1.5,
+            clickable: false,
+            zIndex: 1500,
+          }),
+        );
+      });
+
+      const listeners = [
+        map.addListener('click', closeSpiderfy),
+        map.addListener('dragstart', closeSpiderfy),
+        map.addListener('zoom_changed', closeSpiderfy),
+      ];
+      spiderfyRef.current = { markers, lines, listeners };
+    },
+    [closeInfoWindows, closeSpiderfy, showGroupList],
+  );
+
+  const handleMarkerClick = useCallback(
+    (entry: MapMarkerEntry) => {
+      const map = mapRef.current;
+      if (!map) {
+        return;
+      }
+      const group = coordinateGroupsRef.current.get(entry.positionKey) ?? [entry];
+
+      closeSpiderfy();
+      closeInfoWindows();
+
+      if (group.length > SPIDERFY_MAX_MARKERS) {
+        showGroupList(group, entry.marker);
+        return;
+      }
+      if (group.length > 1) {
+        openSpiderfy(group);
+        return;
+      }
+      entry.infoWindow.open({ map, anchor: entry.marker });
+    },
+    [closeInfoWindows, closeSpiderfy, openSpiderfy, showGroupList],
+  );
+
+  const handleClusterClick = useCallback(
+    (event: google.maps.MapMouseEvent, cluster: Cluster, map: google.maps.Map) => {
+      closeSpiderfy();
+      closeInfoWindows();
+
+      const entries: MapMarkerEntry[] = [];
+      for (const marker of cluster.markers) {
+        const entry = entriesByMarkerRef.current.get(marker as google.maps.Marker);
+        if (entry) {
+          entries.push(entry);
+        }
+      }
+
+      const key = entries[0]?.positionKey;
+      const samePoint =
+        key != null &&
+        entries.length === cluster.markers.length &&
+        entries.every((entry) => entry.positionKey === key);
+
+      if (!samePoint) {
+        defaultOnClusterClickHandler(event, cluster, map);
+        return;
+      }
+
+      const zoom = map.getZoom() ?? 0;
+      if (zoom < SPIDERFY_MIN_ZOOM) {
+        map.panTo(cluster.position);
+        map.setZoom(SPIDERFY_MIN_ZOOM);
+        return;
+      }
+
+      const group = coordinateGroupsRef.current.get(key) ?? entries;
+      if (group.length > SPIDERFY_MAX_MARKERS) {
+        showGroupList(group, undefined, cluster.position);
+        return;
+      }
+      openSpiderfy(group);
+    },
+    [closeInfoWindows, closeSpiderfy, openSpiderfy, showGroupList],
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -105,6 +335,7 @@ export function MapPage() {
         clustererRef.current = new MarkerClusterer({
           map,
           renderer: personMapClusterRenderer(g),
+          onClusterClick: handleClusterClick,
         });
         setMapReady(true);
         setMapLoadError(null);
@@ -117,17 +348,26 @@ export function MapPage() {
 
     return () => {
       cancelled = true;
-      for (const { infoWindow } of markersRef.current) {
-        infoWindow.close();
-      }
+      closeSpiderfy();
+      closeInfoWindows();
       markersRef.current = [];
+      coordinateGroupsRef.current = new Map();
+      entriesByMarkerRef.current = new WeakMap();
+      groupInfoWindowRef.current = null;
       clustererRef.current?.clearMarkers();
       clustererRef.current?.setMap(null);
       clustererRef.current = null;
       mapRef.current = null;
       setMapReady(false);
     };
-  }, []);
+  }, [closeInfoWindows, closeSpiderfy, handleClusterClick]);
+
+  useEffect(() => {
+    if (!mapReady) {
+      return;
+    }
+    mapRef.current?.setMapTypeId(mapView);
+  }, [mapReady, mapView]);
 
   const personOptions: PersonOption[] = useMemo(
     () =>
@@ -150,11 +390,15 @@ export function MapPage() {
       return;
     }
 
-    for (const { infoWindow } of markersRef.current) {
-      infoWindow.close();
-    }
+    closeSpiderfy();
+    closeInfoWindows();
     clusterer.clearMarkers();
     markersRef.current = [];
+
+    const coordinateGroups = new Map<string, MapMarkerEntry[]>();
+    coordinateGroupsRef.current = coordinateGroups;
+    const entriesByMarker = new WeakMap<google.maps.Marker, MapMarkerEntry>();
+    entriesByMarkerRef.current = entriesByMarker;
     const clusterMarkers: google.maps.Marker[] = [];
 
     const visible = people.filter((p) => filterIds.length === 0 || filterIds.includes(p.id));
@@ -181,24 +425,38 @@ export function MapPage() {
         title: caption,
       });
       rememberPersonMapMarkerKind(marker, kind);
+      const avatarUrl = resolveRailsBlobUrl(
+        person.avatar_thumbnail_url ?? person.avatar_url,
+      );
       const infoWindow = new google.maps.InfoWindow({
         content: buildMapInfoWindowHtml({
           personId: person.id,
           name,
           kind,
           place: place || undefined,
-          avatarUrl: resolveRailsBlobUrl(
-            person.avatar_thumbnail_url ?? person.avatar_url,
-          ),
+          avatarUrl,
         }),
       });
-      marker.addListener('click', () => {
-        for (const entry of markersRef.current) {
-          entry.infoWindow.close();
-        }
-        infoWindow.open({ map, anchor: marker });
-      });
-      markersRef.current.push({ marker, infoWindow });
+      const positionKey = markerCoordinateKey(lat, lng);
+      const entry: MapMarkerEntry = {
+        marker,
+        infoWindow,
+        personId: person.id,
+        name,
+        kind,
+        place: place || undefined,
+        avatarUrl,
+        positionKey,
+      };
+      marker.addListener('click', () => handleMarkerClick(entry));
+      markersRef.current.push(entry);
+      entriesByMarker.set(marker, entry);
+      const group = coordinateGroups.get(positionKey);
+      if (group) {
+        group.push(entry);
+      } else {
+        coordinateGroups.set(positionKey, [entry]);
+      }
       clusterMarkers.push(marker);
     };
 
@@ -234,7 +492,7 @@ export function MapPage() {
         map.setZoom(FIT_BOUNDS_MAX_ZOOM);
       }
     });
-  }, [mapReady, people, filterIds]);
+  }, [mapReady, people, filterIds, closeInfoWindows, closeSpiderfy, handleMarkerClick]);
 
   const displayError = mapLoadError ?? error;
 
@@ -309,6 +567,35 @@ export function MapPage() {
             </Typography>
           </Box>
         </Box>
+      </Paper>
+      <Paper
+        elevation={3}
+        sx={{
+          position: 'absolute',
+          top: 12,
+          left: 12,
+          zIndex: 1000,
+          p: 0.5,
+          borderRadius: 1,
+        }}
+      >
+        <ToggleButtonGroup
+          exclusive
+          size="small"
+          value={mapView}
+          onChange={handleMapViewChange}
+          disabled={!mapReady}
+          aria-label="Вид карты"
+        >
+          <ToggleButton value="roadmap" aria-label="Схема" sx={{ textTransform: 'none', px: 1.25 }}>
+            <MapIcon fontSize="small" sx={{ mr: 0.5 }} aria-hidden />
+            Схема
+          </ToggleButton>
+          <ToggleButton value="hybrid" aria-label="Спутник" sx={{ textTransform: 'none', px: 1.25 }}>
+            <SatelliteAltIcon fontSize="small" sx={{ mr: 0.5 }} aria-hidden />
+            Спутник
+          </ToggleButton>
+        </ToggleButtonGroup>
       </Paper>
       {loadingPeople && (
         <CircularProgress

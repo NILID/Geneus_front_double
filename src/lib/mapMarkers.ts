@@ -21,6 +21,10 @@ export const MIXED_MARKER_COLOR = '#6a1b9a';
 
 export type PersonMapMarkerKind = 'birth' | 'death';
 
+export function personMapMarkerColor(kind: PersonMapMarkerKind): string {
+  return kind === 'birth' ? BIRTH_MARKER_COLOR : DEATH_MARKER_COLOR;
+}
+
 const markerKinds = new WeakMap<google.maps.Marker, PersonMapMarkerKind>();
 
 /** Запоминает тип метки, чтобы кластеризатор мог подобрать цвет скопления. */
