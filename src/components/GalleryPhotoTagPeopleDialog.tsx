@@ -97,7 +97,7 @@ export function GalleryPhotoTagPeopleDialog({
           {photo ? (
             <GalleryPhotoPersonTagEditor
               key={photo.id}
-              imageUrl={photo.image_url}
+              imageUrl={photo.preview_url ?? photo.image_url}
               caption={photo.caption}
               chartPeople={chartPeople}
               initialTagged={photo.tagged_people ?? []}

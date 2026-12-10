@@ -22,6 +22,10 @@ export interface GalleryMasonryItem {
   caption: string | null;
   taken_year?: number | null;
   image_url: string | null;
+  /** Уменьшенная копия для сетки (300 px по длинной стороне). */
+  thumbnail_url?: string | null;
+  /** Уменьшенная копия для полноэкранного просмотра (1600 px по длинной стороне). */
+  preview_url?: string | null;
   created_at: string;
   uploaded_by_email?: string | null;
   tagged_people?: GalleryTaggedPerson[];
@@ -37,6 +41,10 @@ export interface GalleryPhoto {
   /** Год съёмки, если указан вручную */
   taken_year: number | null;
   image_url: string | null;
+  /** Уменьшенная копия для сетки (300 px по длинной стороне). */
+  thumbnail_url?: string | null;
+  /** Уменьшенная копия для полноэкранного просмотра (1600 px по длинной стороне). */
+  preview_url?: string | null;
   created_at: string;
   tagged_people: GalleryTaggedPerson[];
   comments_count: number;
@@ -94,6 +102,10 @@ async function parseErrorMessage(res: Response): Promise<string> {
     /* ignore */
   }
   return `${res.status} ${res.statusText}`;
+}
+
+function normalizeOptionalUrl(raw: unknown): string | null {
+  return typeof raw === 'string' && raw.trim() !== '' ? raw : null;
 }
 
 function normalizeTakenYearValue(raw: unknown): number | null {
@@ -215,6 +227,8 @@ export function normalizeGalleryPhoto(p: GalleryPhoto): GalleryPhoto {
     ...p,
     user_id: typeof p.user_id === 'number' ? p.user_id : 0,
     uploaded_by_email: p.uploaded_by_email ?? null,
+    thumbnail_url: normalizeOptionalUrl(p.thumbnail_url),
+    preview_url: normalizeOptionalUrl(p.preview_url),
     taken_year: normalizeTakenYearValue(p.taken_year),
     tagged_people: Array.isArray(p.tagged_people)
       ? p.tagged_people.map((t) => normalizeTaggedPerson(t as GalleryTaggedPerson))

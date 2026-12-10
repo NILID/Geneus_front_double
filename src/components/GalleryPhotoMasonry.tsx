@@ -290,7 +290,8 @@ export function GalleryPhotoMasonry({
             return (
               <GalleryPhotoPolaroidCard
                 key={item.id}
-                imageUrl={item.image_url}
+                imageUrl={item.thumbnail_url ?? item.preview_url ?? item.image_url}
+                fallbackImageUrl={item.preview_url ?? item.image_url}
                 alt={year != null ? `Фото, ${year}` : 'Фото'}
                 caption={caption}
                 footer={footerNode}

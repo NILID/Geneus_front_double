@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 
@@ -6,6 +6,8 @@ import { resolveRailsBlobUrl } from '../api/assetUrls';
 
 export interface GalleryPhotoPolaroidCardProps {
   imageUrl: string | null | undefined;
+  /** Запасной URL, если уменьшенная копия не загрузилась. */
+  fallbackImageUrl?: string | null;
   alt: string;
   onClick?: () => void;
   /** Год съёмки или подпись в нижней полосе */
@@ -18,6 +20,7 @@ export interface GalleryPhotoPolaroidCardProps {
 
 export function GalleryPhotoPolaroidCard({
   imageUrl,
+  fallbackImageUrl,
   alt,
   onClick,
   caption,
@@ -25,6 +28,13 @@ export function GalleryPhotoPolaroidCard({
   action,
 }: GalleryPhotoPolaroidCardProps) {
   const resolved = resolveRailsBlobUrl(imageUrl);
+  const fallbackResolved = resolveRailsBlobUrl(fallbackImageUrl);
+  const [resolvedSrc, setResolvedSrc] = useState(resolved);
+
+  useEffect(() => {
+    setResolvedSrc(resolved);
+  }, [resolved]);
+
   const hasCaption = Boolean(caption);
   const hasMeta = Boolean(footer) || hasCaption || action;
 
@@ -41,12 +51,18 @@ export function GalleryPhotoPolaroidCard({
         lineHeight: 0,
       }}
     >
-      {resolved ? (
+      {resolvedSrc ? (
         <Box
           component="img"
-          src={resolved}
+          src={resolvedSrc}
           alt={alt}
           loading="lazy"
+          decoding="async"
+          onError={() => {
+            if (fallbackResolved && resolvedSrc !== fallbackResolved) {
+              setResolvedSrc(fallbackResolved);
+            }
+          }}
           sx={{
             position: 'absolute',
             inset: 0,

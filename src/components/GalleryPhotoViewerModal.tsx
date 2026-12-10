@@ -156,6 +156,7 @@ export function GalleryPhotoViewerModal({
 
   const tagged = item.tagged_people ?? [];
   const showNav = safeLen > 1;
+  const displayImageUrl = resolveRailsBlobUrl(item.preview_url ?? item.image_url);
 
   const photoDetails = (
     <>
@@ -420,7 +421,7 @@ export function GalleryPhotoViewerModal({
               </IconButton>
             ) : null}
 
-            {resolveRailsBlobUrl(item.image_url) ? (
+            {displayImageUrl ? (
               <Box
                 sx={{
                   width: '100%',
@@ -433,7 +434,7 @@ export function GalleryPhotoViewerModal({
                 }}
               >
                 <GalleryPhotoRegionOverlay
-                  imageUrl={resolveRailsBlobUrl(item.image_url)!}
+                  imageUrl={displayImageUrl}
                   alt={item.caption ?? ''}
                   maxHeight={isNarrow ? '100%' : 'calc(100dvh - 32px)'}
                   maxWidth="100%"
