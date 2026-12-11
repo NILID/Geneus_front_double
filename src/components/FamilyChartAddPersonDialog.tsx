@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Dialog from '@mui/material/Dialog';
 import DialogActions from '@mui/material/DialogActions';
@@ -8,23 +8,31 @@ import DialogTitle from '@mui/material/DialogTitle';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
+import { familyChartGenderColor, type FamilyChartGender } from '../familyChartEdit/genderColors';
+import { ValidationSnackbar } from './ValidationSnackbar';
 
 export type FamilyChartAddPersonDialogProps = {
   open: boolean;
   relLabel: string;
+  /** Пол добавляемого человека: окрашивает значение родства как карточку в древе. */
+  gender?: FamilyChartGender;
   onClose: () => void;
   onSubmit: (values: { firstName: string; lastName: string }) => void;
   submitting?: boolean;
   error?: string | null;
+  /** Сбросить внешнюю (серверную) ошибку при закрытии всплывающего уведомления. */
+  onDismissError?: () => void;
 };
 
 export function FamilyChartAddPersonDialog({
   open,
   relLabel,
+  gender,
   onClose,
   onSubmit,
   submitting = false,
   error = null,
+  onDismissError,
 }: FamilyChartAddPersonDialogProps) {
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
@@ -53,6 +61,9 @@ export function FamilyChartAddPersonDialog({
 
   const displayError = validationError ?? error;
 
+  /** Те же переменные, что family-chart использует для заливки карточек по полу. */
+  const relColor = familyChartGenderColor(gender);
+
   return (
     <Dialog
       open={open}
@@ -67,13 +78,15 @@ export function FamilyChartAddPersonDialog({
         <DialogContent>
           <Stack spacing={2} sx={{ pt: 0.5 }}>
             <Typography variant="body2" color="text.secondary">
-              Родство: <strong>{relLabel}</strong>
+              Родство:{' '}
+              <Box
+                component="strong"
+                data-testid="family-chart-add-person-rel-label"
+                sx={{ color: relColor }}
+              >
+                {relLabel}
+              </Box>
             </Typography>
-            {displayError && (
-              <Alert severity="error" role="alert">
-                {displayError}
-              </Alert>
-            )}
             <TextField
               label="Имя"
               value={firstName}
@@ -102,6 +115,13 @@ export function FamilyChartAddPersonDialog({
           </Button>
         </DialogActions>
       </form>
+      <ValidationSnackbar
+        message={displayError}
+        onClose={() => {
+          setValidationError(null);
+          onDismissError?.();
+        }}
+      />
     </Dialog>
   );
 }

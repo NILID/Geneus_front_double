@@ -32,6 +32,7 @@ import { canEditGenealogy } from '../auth/roles';
 import { GalleryPhotoMasonry } from '../components/GalleryPhotoMasonry';
 import { GalleryPhotoTagPeopleDialog } from '../components/GalleryPhotoTagPeopleDialog';
 import { SessionLoading } from '../components/SessionLoading';
+import { ValidationSnackbar } from '../components/ValidationSnackbar';
 import { chartPersonLinkSelectOptions, fetchFamilyChart, type ChartPersonOption } from '../familyChartApi';
 import type { GalleryPersonTagInput } from '../gallery/galleryPhotoRegion';
 
@@ -68,6 +69,7 @@ export function MediaPage() {
   const [uploadCaption, setUploadCaption] = useState('');
   const [uploadTakenYear, setUploadTakenYear] = useState('');
   const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
 
   const [editPhoto, setEditPhoto] = useState<GalleryPhoto | null>(null);
   const [editCaption, setEditCaption] = useState('');
@@ -227,7 +229,7 @@ export function MediaPage() {
       return;
     }
     setUploading(true);
-    setError(null);
+    setUploadError(null);
     try {
       const caption = uploadCaption.trim() === '' ? null : uploadCaption.trim();
       const ty = uploadTakenYear.trim();
@@ -236,7 +238,7 @@ export function MediaPage() {
         const n = Number.parseInt(ty, 10);
         const maxY = new Date().getFullYear() + 1;
         if (!Number.isFinite(n) || n < 1800 || n > maxY) {
-          setError('Год съёмки: введите число вроде 1995 или оставьте поле пустым');
+          setUploadError('Год съёмки: введите число вроде 1995 или оставьте поле пустым');
           setUploading(false);
           return;
         }
@@ -252,7 +254,7 @@ export function MediaPage() {
       setUploadTakenYear('');
       await load();
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : 'Ошибка загрузки');
+      setUploadError(e instanceof Error ? e.message : 'Ошибка загрузки');
     } finally {
       setUploading(false);
       if (fileInputRef.current) {
@@ -509,7 +511,6 @@ export function MediaPage() {
         chartPeople={chartPeople}
         open={Boolean(tagPhoto)}
         saving={tagSaving}
-        error={tagError}
         onClose={closeTagDialog}
         onSave={handleSaveTags}
       />
@@ -555,11 +556,6 @@ export function MediaPage() {
             >
               {editFile ? `Новый файл: ${editFile.name}` : 'Заменить изображение (необязательно)'}
             </Button>
-            {editError && (
-              <Alert severity="error" role="alert">
-                {editError}
-              </Alert>
-            )}
           </Stack>
         </DialogContent>
         <DialogActions>
@@ -571,6 +567,14 @@ export function MediaPage() {
           </Button>
         </DialogActions>
       </Dialog>
+      <ValidationSnackbar
+        message={uploadError ?? editError ?? tagError}
+        onClose={() => {
+          setUploadError(null);
+          setEditError(null);
+          setTagError(null);
+        }}
+      />
     </Container>
   );
 }

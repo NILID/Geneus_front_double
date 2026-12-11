@@ -78,6 +78,8 @@ export function wireFamilyChartCardClickForEdit(
 
 export type ChartCardDatum = {
   id?: string;
+  /** Данные карточки из family-chart; для заглушки добавления здесь лежит пол. */
+  data?: { gender?: unknown; [key: string]: unknown };
   to_add?: unknown;
   unknown?: unknown;
   _new_rel_data?: unknown;

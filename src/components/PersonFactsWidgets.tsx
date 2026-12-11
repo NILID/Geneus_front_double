@@ -18,6 +18,7 @@ import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { createPersonFact, deletePersonFact, type PersonFact } from '../api/personFactsApi';
+import { ValidationSnackbar } from './ValidationSnackbar';
 
 const FACTS_PAGE_SIZE = 3;
 
@@ -73,11 +74,7 @@ export function AddPersonFactForm({
         slotProps={{ htmlInput: { maxLength: 5000 } }}
         helperText={`${body.length} / 5000`}
       />
-      {error && (
-        <Typography color="error" variant="body2" sx={{ mt: 1 }}>
-          {error}
-        </Typography>
-      )}
+      <ValidationSnackbar message={error} onClose={() => setError(null)} />
       <Button type="submit" variant="contained" sx={{ mt: 1 }} disabled={submitting || !body.trim()}>
         Опубликовать
       </Button>

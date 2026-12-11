@@ -38,6 +38,7 @@ import {
 import { buildFamilyTreeHref } from '../lib/familyChartNavigation';
 import { resolvePlaceCoordinates } from '../lib/placeGeocode';
 import { SessionLoading } from '../components/SessionLoading';
+import { ValidationSnackbar } from '../components/ValidationSnackbar';
 import { useAuth } from '../auth/AuthContext';
 
 function isoToDateInput(iso: string | null | undefined): string {
@@ -403,6 +404,7 @@ export function EditPersonPage() {
       familyTreeTo={buildFamilyTreeHref(profileForShell)}
       showEditProfileButton={false}
     >
+      <ValidationSnackbar message={saveError} onClose={() => setSaveError(null)} />
       <Paper
         elevation={0}
         sx={{
@@ -417,11 +419,6 @@ export function EditPersonPage() {
         </Typography>
 
         <Box component="form" onSubmit={onSubmit} noValidate>
-          {saveError && (
-            <Alert severity="error" sx={{ mb: 2 }} role="alert">
-              {saveError}
-            </Alert>
-          )}
           <Stack spacing={2.5}>
             <Box>
               <Typography variant="subtitle2" color="text.secondary" gutterBottom>

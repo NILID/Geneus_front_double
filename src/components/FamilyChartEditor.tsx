@@ -30,8 +30,10 @@ import {
   type EditTreeAddBridge,
 } from '../familyChartEdit/commitNewRelative';
 import { diffPersonIds } from '../familyChartEdit/diffTree';
+import type { FamilyChartGender } from '../familyChartEdit/genderColors';
 import { formatFamilyChartPersonNameLine, formatFamilyChartYearLine } from '../lib/genealogyDateFormat';
 import { FamilyChartAddPersonDialog } from './FamilyChartAddPersonDialog';
+import { ValidationSnackbar } from './ValidationSnackbar';
 
 export type FamilyChartEditCallbacks = {
   /** Fires after any edit/add/remove that updates the library store (full snapshot). */
@@ -81,6 +83,8 @@ const DEFAULT_CARD_DISPLAY: CardDisplayConfig = [
 type AddPersonDialogState = {
   chartNodeId: string;
   relLabel: string;
+  /** Пол будущей персоны из placeholder-карточки family-chart. */
+  gender?: FamilyChartGender;
 };
 
 type EditTreeRuntime = EditTreeAddBridge &
@@ -176,11 +180,6 @@ function FamilyChartEmptyFirstPerson({ onCreated }: FamilyChartEmptyFirstPersonP
           Добавьте первого человека — после сохранения откроется интерактивное древо, как при редактировании
           родственников на карточках.
         </Typography>
-        {error && (
-          <Alert severity="error" role="alert">
-            {error}
-          </Alert>
-        )}
         <TextField
           label="Имя"
           value={firstName}
@@ -206,6 +205,7 @@ function FamilyChartEmptyFirstPerson({ onCreated }: FamilyChartEmptyFirstPersonP
           {submitting ? 'Сохранение…' : 'Создать и открыть древо'}
         </Button>
       </Stack>
+      <ValidationSnackbar message={error} onClose={() => setError(null)} />
     </Paper>
   );
 }
@@ -277,8 +277,10 @@ export function FamilyChartEditor({
     const relLabel =
       rel?.label ??
       (rel?.rel_type ? relTypeLabel(rel.rel_type) : datum.to_add ? 'Родитель' : 'Родственник');
+    const rawGender = datum.data?.gender;
+    const gender = rawGender === 'M' || rawGender === 'F' ? rawGender : undefined;
     setAddDialogError(null);
-    setAddDialog({ chartNodeId: String(datum.id), relLabel });
+    setAddDialog({ chartNodeId: String(datum.id), relLabel, gender });
   }, []);
 
   openAddDialogRef.current = openAddPersonDialog;
@@ -667,6 +669,7 @@ export function FamilyChartEditor({
         <FamilyChartAddPersonDialog
           open={addDialog != null}
           relLabel={addDialog?.relLabel ?? ''}
+          gender={addDialog?.gender}
           onClose={() => {
             if (!isSaving) {
               setAddDialog(null);
@@ -676,6 +679,7 @@ export function FamilyChartEditor({
           onSubmit={(values) => void handleAddPersonDialogSubmit(values)}
           submitting={isSaving && addDialog != null}
           error={addDialogError}
+          onDismissError={() => setAddDialogError(null)}
         />
       )}
     </>

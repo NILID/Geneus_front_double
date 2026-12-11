@@ -10,6 +10,7 @@ import Typography from '@mui/material/Typography';
 import { updateCurrentUserProfile } from '../auth/authApi';
 import { useAuth } from '../auth/AuthContext';
 import { chartPersonLinkSelectOptions, fetchFamilyChart, type FamilyChartData } from '../familyChartApi';
+import { ValidationSnackbar } from './ValidationSnackbar';
 
 const NONE_VALUE = '';
 
@@ -159,11 +160,7 @@ export function AccountSettingsForm({
             {chartError}
           </Typography>
         )}
-        {saveError && (
-          <Typography variant="body2" color="error" sx={{ mb: 2 }}>
-            {saveError}
-          </Typography>
-        )}
+        <ValidationSnackbar message={saveError} onClose={() => setSaveError(null)} />
         {savedHint && (
           <Typography variant="body2" color="success.main" sx={{ mb: 2 }}>
             Сохранено.

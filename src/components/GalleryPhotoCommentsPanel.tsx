@@ -13,6 +13,7 @@ import {
   fetchGalleryPhotoComments,
   type GalleryPhotoComment,
 } from '../api/galleryPhotoApi';
+import { ValidationSnackbar } from './ValidationSnackbar';
 
 /** Максимум видимых строк черновика; дальше прокрутка внутри поля */
 const DRAFT_MAX_ROWS = 6;
@@ -203,7 +204,6 @@ export function GalleryPhotoCommentsPanel({
         }}
       >
         <Stack spacing={1}>
-          {formError ? <Alert severity="error">{formError}</Alert> : null}
           <TextField
             label="Новый комментарий"
             value={draft}
@@ -222,6 +222,7 @@ export function GalleryPhotoCommentsPanel({
           </Button>
         </Stack>
       </Box>
+      <ValidationSnackbar message={formError} onClose={() => setFormError(null)} />
     </Box>
   );
 }

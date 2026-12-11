@@ -25,6 +25,7 @@ import {
   type IdeaComment,
 } from '../api/ideaApi';
 import { SessionLoading } from '../components/SessionLoading';
+import { ValidationSnackbar } from '../components/ValidationSnackbar';
 import { useAuth } from '../auth/AuthContext';
 import { canDeleteIdeas } from '../auth/roles';
 
@@ -233,7 +234,6 @@ export function IdeasPage() {
             Новая идея
           </Typography>
           <Stack spacing={2}>
-            {formError ? <Alert severity="error">{formError}</Alert> : null}
             <TextField
               label="Текст идеи"
               value={body}
@@ -374,7 +374,6 @@ export function IdeasPage() {
                   sx={{ pt: 1 }}
                 >
                   <Stack spacing={1.5}>
-                    {commentFormError ? <Alert severity="error">{commentFormError}</Alert> : null}
                     <TextField
                       label="Новый комментарий"
                       value={commentBody}
@@ -419,6 +418,13 @@ export function IdeasPage() {
           </DialogActions>
         </Dialog>
       </Stack>
+      <ValidationSnackbar
+        message={formError ?? commentFormError}
+        onClose={() => {
+          setFormError(null);
+          setCommentFormError(null);
+        }}
+      />
     </Container>
   );
 }

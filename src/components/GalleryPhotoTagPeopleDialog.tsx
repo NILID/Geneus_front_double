@@ -1,5 +1,4 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
 import Dialog from '@mui/material/Dialog';
 import DialogActions from '@mui/material/DialogActions';
@@ -25,7 +24,6 @@ export function GalleryPhotoTagPeopleDialog({
   chartPeople,
   open,
   saving,
-  error,
   onClose,
   onSave,
 }: {
@@ -33,7 +31,6 @@ export function GalleryPhotoTagPeopleDialog({
   chartPeople: ChartPersonOption[];
   open: boolean;
   saving: boolean;
-  error: string | null;
   onClose: () => void;
   onSave: (tags: GalleryPersonTagInput[]) => void | Promise<void>;
 }) {
@@ -104,11 +101,6 @@ export function GalleryPhotoTagPeopleDialog({
               disabled={saving}
               onChange={setTags}
             />
-          ) : null}
-          {error ? (
-            <Alert severity="error" role="alert" sx={{ mt: 2 }}>
-              {error}
-            </Alert>
           ) : null}
         </DialogContent>
         <DialogActions>

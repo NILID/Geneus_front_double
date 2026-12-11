@@ -1,5 +1,15 @@
 /* Global resets: @mui/material/CssBaseline + Roboto in index.tsx */
 
+/*
+ * Цвета пола для карточек древа задаёт family-chart на `.f3` (см. family-chart.css).
+ * Дублируем их в :root, чтобы те же значения были доступны вне контейнера древа —
+ * например, во всплывающей форме добавления персоны, которая рендерится в портале.
+ */
+:root {
+  --female-color: rgb(196, 138, 146);
+  --male-color: rgb(120, 159, 172);
+}
+
 code {
   font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New', monospace;
 }

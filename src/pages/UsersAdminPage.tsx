@@ -23,6 +23,7 @@ import { fetchAdminUsers, patchAdminUserRole, type AdminUserRow } from '../api/a
 import { useAuth } from '../auth/AuthContext';
 import type { UserRole } from '../auth/roles';
 import { SessionLoading } from '../components/SessionLoading';
+import { ValidationSnackbar } from '../components/ValidationSnackbar';
 
 const ROLE_LABELS: Record<UserRole, string> = {
   user: 'Пользователь',
@@ -179,11 +180,6 @@ export function UsersAdminPage() {
                 ))}
               </Select>
             </FormControl>
-            {saveError ? (
-              <Alert severity="error" role="alert">
-                {saveError}
-              </Alert>
-            ) : null}
           </Stack>
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
@@ -195,6 +191,7 @@ export function UsersAdminPage() {
           </Button>
         </DialogActions>
       </Dialog>
+      <ValidationSnackbar message={saveError} onClose={() => setSaveError(null)} />
     </Container>
   );
 }
