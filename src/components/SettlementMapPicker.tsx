@@ -2,7 +2,11 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import CircularProgress from '@mui/material/CircularProgress';
+import ToggleButton from '@mui/material/ToggleButton';
+import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import Typography from '@mui/material/Typography';
+import MapIcon from '@mui/icons-material/Map';
+import SatelliteAltIcon from '@mui/icons-material/SatelliteAlt';
 import type { PlaceSuggestion } from '../lib/placeGeocode';
 import { reverseGeocodeToLabel } from '../lib/placeGeocode';
 import { getGoogleMapsApiKey, loadGoogleMaps } from '../lib/googleMapsLoader';
@@ -10,6 +14,9 @@ import { settlementPickerMarkerIcon } from '../lib/mapMarkers';
 
 const DEFAULT_CENTER = { lat: 55.751574, lng: 37.573856 };
 const DEFAULT_ZOOM = 4;
+
+/** HYBRID — спутниковые снимки с подписями населённых пунктов и дорогами. */
+type MapViewType = 'roadmap' | 'hybrid';
 
 export interface SettlementMapPickerProps {
   title: string;
@@ -39,6 +46,16 @@ export function SettlementMapPicker({
   const [busy, setBusy] = useState(false);
   const [mapError, setMapError] = useState<string | null>(null);
   const [mapReady, setMapReady] = useState(false);
+  const [mapView, setMapView] = useState<MapViewType>('roadmap');
+
+  const handleMapViewChange = useCallback(
+    (_event: React.MouseEvent<HTMLElement>, next: MapViewType | null) => {
+      if (next) {
+        setMapView(next);
+      }
+    },
+    [],
+  );
 
   const syncMarker = useCallback(
     (map: google.maps.Map, next: { lat: number; lng: number } | null) => {
@@ -145,6 +162,13 @@ export function SettlementMapPicker({
     syncMarker(map, marker);
   }, [mapReady, marker, syncMarker]);
 
+  useEffect(() => {
+    if (!mapReady) {
+      return;
+    }
+    mapRef.current?.setMapTypeId(mapView);
+  }, [mapReady, mapView]);
+
   return (
     <Box>
       <Typography variant="subtitle2" color="text.secondary" gutterBottom>
@@ -172,6 +196,43 @@ export function SettlementMapPicker({
             }}
           />
         )}
+        <Box
+          sx={{
+            position: 'absolute',
+            top: 8,
+            right: 8,
+            zIndex: 500,
+            bgcolor: 'background.paper',
+            borderRadius: 1,
+            opacity: disabled ? 0.55 : 1,
+          }}
+        >
+          <ToggleButtonGroup
+            exclusive
+            size="small"
+            value={mapView}
+            onChange={handleMapViewChange}
+            disabled={!mapReady || disabled}
+            aria-label={`Вид карты — ${title}`}
+          >
+            <ToggleButton
+              value="roadmap"
+              aria-label="Схема"
+              sx={{ textTransform: 'none', px: 1, py: 0.25, fontSize: '0.75rem' }}
+            >
+              <MapIcon sx={{ fontSize: 16, mr: 0.5 }} aria-hidden />
+              Схема
+            </ToggleButton>
+            <ToggleButton
+              value="hybrid"
+              aria-label="Спутник"
+              sx={{ textTransform: 'none', px: 1, py: 0.25, fontSize: '0.75rem' }}
+            >
+              <SatelliteAltIcon sx={{ fontSize: 16, mr: 0.5 }} aria-hidden />
+              Спутник
+            </ToggleButton>
+          </ToggleButtonGroup>
+        </Box>
         <Box
           ref={containerRef}
           sx={{

@@ -15,6 +15,8 @@ import MenuItem from '@mui/material/MenuItem';
 import Paper from '@mui/material/Paper';
 import Select, { type SelectChangeEvent } from '@mui/material/Select';
 import Stack from '@mui/material/Stack';
+import Tab from '@mui/material/Tab';
+import Tabs from '@mui/material/Tabs';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { resolveRailsBlobUrl } from '../api/assetUrls';
@@ -32,6 +34,7 @@ import type { PlaceSuggestion } from '../lib/placeGeocode';
 import {
   extractGenealogyYear,
   isDateAfterToday,
+  isDateBefore,
   isDeathDateBeforeBirth,
   todayIsoDate,
 } from '../lib/genealogyDateFormat';
@@ -48,6 +51,18 @@ function isoToDateInput(iso: string | null | undefined): string {
   return iso.length >= 10 ? iso.slice(0, 10) : '';
 }
 
+function personInitials(person: { first_name: string; last_name: string | null }): string {
+  const firstName = person.first_name.trim();
+  const lastName = person.last_name?.trim();
+  if (firstName && lastName) {
+    return (firstName[0] + lastName[0]).toUpperCase();
+  }
+  if (firstName.length >= 2) {
+    return firstName.slice(0, 2).toUpperCase();
+  }
+  return firstName.slice(0, 1).toUpperCase() || '?';
+}
+
 const GENDERS: { value: string; label: string }[] = [
   { value: 'male', label: 'Мужской' },
   { value: 'female', label: 'Женский' },
@@ -56,10 +71,20 @@ const GENDERS: { value: string; label: string }[] = [
 const LOCATION_HELPER =
   'Выберите населённый пункт из списка или кликните по карте ниже. Координаты для общей карты подставляются автоматически.';
 
+type EditPersonTab = 'general' | 'birth' | 'death' | 'marriage';
+
+const EDIT_PERSON_TABS: { value: EditPersonTab; label: string }[] = [
+  { value: 'general', label: 'Основное' },
+  { value: 'marriage', label: 'Брак' },
+  { value: 'birth', label: 'Рождение' },
+  { value: 'death', label: 'Смерть' },
+];
+
 export function EditPersonPage() {
   const { id } = useParams<{ id: string }>();
   const { user } = useAuth();
   const navigate = useNavigate();
+  const [activeTab, setActiveTab] = useState<EditPersonTab>('general');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -81,6 +106,7 @@ export function EditPersonPage() {
   const [birthInput, setBirthInput] = useState('');
   const [deathPlace, setDeathPlace] = useState<PlaceSuggestion | null>(null);
   const [deathInput, setDeathInput] = useState('');
+  const [marriageDates, setMarriageDates] = useState<Record<number, string>>({});
 
   const [personRecord, setPersonRecord] = useState<PersonDetail | null>(null);
   const [displayName, setDisplayName] = useState('');
@@ -96,6 +122,7 @@ export function EditPersonPage() {
       return;
     }
     let cancelled = false;
+    setActiveTab('general');
     setLoading(true);
     setLoadError(null);
     fetchPerson(id)
@@ -105,6 +132,14 @@ export function EditPersonPage() {
         }
         setPersonRecord(p);
         setDisplayName(personDisplayName(p));
+        setMarriageDates(
+          Object.fromEntries(
+            p.partners.map((partner) => [
+              partner.partnership_id,
+              isoToDateInput(partner.date_started),
+            ]),
+          ),
+        );
         setFirstName(p.first_name);
         setLastName(p.last_name ?? '');
         setGender(p.gender);
@@ -236,7 +271,16 @@ export function EditPersonPage() {
         ));
   const hasSavedAvatar = Boolean(avatarUrl) && !removeAvatar;
   const hasVisibleAvatar = Boolean(displayedAvatarSrc);
+  const hasPartners = (personRecord?.partners.length ?? 0) > 0;
+  const visibleTabs = EDIT_PERSON_TABS.filter(
+    (tab) => tab.value !== 'marriage' || hasPartners,
+  );
   const todayIso = todayIsoDate();
+
+  function showValidationError(message: string, tab: EditPersonTab) {
+    setActiveTab(tab);
+    setSaveError(message);
+  }
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -247,30 +291,64 @@ export function EditPersonPage() {
 
     const todayIso = todayIsoDate();
     if (isDateAfterToday(dateOfBirth, todayIso)) {
-      setSaveError('Дата рождения не может быть позже сегодняшней.');
+      showValidationError('Дата рождения не может быть позже сегодняшней.', 'birth');
       return;
     }
     if (!deathUnknown && isDateAfterToday(dateOfDeath, todayIso)) {
-      setSaveError('Дата смерти не может быть позже сегодняшней.');
+      showValidationError('Дата смерти не может быть позже сегодняшней.', 'death');
       return;
     }
     if (
       !deathUnknown &&
       isDeathDateBeforeBirth(dateOfBirth, dateOfDeath, birthYearOnly, deathYearOnly)
     ) {
-      setSaveError('Дата смерти не может быть раньше даты рождения.');
+      showValidationError('Дата смерти не может быть раньше даты рождения.', 'death');
       return;
     }
 
     if (birthYearOnly) {
       if (!dateOfBirth || !/^\d{4}-01-01$/.test(dateOfBirth)) {
-        setSaveError('Укажите четырёхзначный год рождения (режим «известен только год»).');
+        showValidationError(
+          'Укажите четырёхзначный год рождения (режим «известен только год»).',
+          'birth',
+        );
         return;
       }
     }
     if (!deathUnknown && deathYearOnly) {
       if (!dateOfDeath || !/^\d{4}-01-01$/.test(dateOfDeath)) {
-        setSaveError('Укажите четырёхзначный год смерти (режим «известен только год»).');
+        showValidationError(
+          'Укажите четырёхзначный год смерти (режим «известен только год»).',
+          'death',
+        );
+        return;
+      }
+    }
+
+    for (const partner of personRecord?.partners ?? []) {
+      const marriageDate = marriageDates[partner.partnership_id] ?? '';
+      if (!marriageDate) {
+        continue;
+      }
+      if (isDateAfterToday(marriageDate, todayIso)) {
+        showValidationError(
+          'Дата бракосочетания не может быть позже текущей даты.',
+          'marriage',
+        );
+        return;
+      }
+      if (dateOfBirth && isDateBefore(marriageDate, dateOfBirth)) {
+        showValidationError(
+          'Дата бракосочетания не может быть раньше даты рождения персоны.',
+          'marriage',
+        );
+        return;
+      }
+      if (partner.date_of_birth && isDateBefore(marriageDate, partner.date_of_birth)) {
+        showValidationError(
+          `Дата бракосочетания не может быть раньше даты рождения партнёра ${personDisplayName(partner)}.`,
+          'marriage',
+        );
         return;
       }
     }
@@ -288,8 +366,9 @@ export function EditPersonPage() {
     if (birthText) {
       const c = await resolvePlaceCoordinates(birthInput, birthPlace);
       if (!c) {
-        setSaveError(
+        showValidationError(
           'Не удалось получить координаты для места рождения. Выберите населённый пункт из выпадающего списка или уточните название.',
+          'birth',
         );
         setSaving(false);
         return;
@@ -301,8 +380,9 @@ export function EditPersonPage() {
     if (deathText) {
       const c = await resolvePlaceCoordinates(deathInput, deathPlace);
       if (!c) {
-        setSaveError(
+        showValidationError(
           'Не удалось получить координаты для места смерти. Выберите населённый пункт из выпадающего списка или уточните название.',
+          'death',
         );
         setSaving(false);
         return;
@@ -327,6 +407,10 @@ export function EditPersonPage() {
       birth_longitude,
       death_latitude,
       death_longitude,
+      partnerships: (personRecord?.partners ?? []).map((partner) => ({
+        id: partner.partnership_id,
+        date_started: marriageDates[partner.partnership_id] || null,
+      })),
     };
     if (avatarFile) {
       input.avatar = avatarFile;
@@ -418,285 +502,423 @@ export function EditPersonPage() {
           Данные персоны
         </Typography>
 
-        <Box component="form" onSubmit={onSubmit} noValidate>
-          <Stack spacing={2.5}>
-            <Box>
-              <Typography variant="subtitle2" color="text.secondary" gutterBottom>
-                Аватар
-              </Typography>
-              <Stack
-                direction="row"
-                spacing={2}
-                sx={{ alignItems: 'center', flexWrap: 'wrap', gap: 1 }}
-              >
-                <MuiAvatar
-                  src={displayedAvatarSrc ?? undefined}
-                  alt={personDisplayName({ first_name: firstName, last_name: lastName || null })}
-                  sx={{ width: 96, height: 96 }}
-                />
-                <Stack spacing={1} sx={{ alignItems: 'flex-start' }}>
-                  <Button component="label" variant="outlined" disabled={saving}>
-                    {hasVisibleAvatar || avatarFile ? 'Выбрать другое фото' : 'Загрузить фото'}
-                    <input type="file" accept="image/*" hidden onChange={onAvatarPicked} />
-                  </Button>
-                  {avatarFile && (
-                    <Button type="button" size="small" onClick={clearPickedAvatar} disabled={saving}>
-                      Сбросить выбор
-                    </Button>
-                  )}
-                  {hasSavedAvatar && !avatarFile && (
-                    <Button
-                      type="button"
-                      size="small"
-                      color="error"
-                      onClick={removeExistingAvatar}
-                      disabled={saving}
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }}>
+          <Tabs
+            value={activeTab}
+            onChange={(_event, value: EditPersonTab) => setActiveTab(value)}
+            variant="fullWidth"
+            aria-label="Разделы формы"
+            sx={{
+              minHeight: 48,
+              border: 1,
+              borderColor: 'divider',
+              borderRadius: 2,
+              bgcolor: 'background.paper',
+              overflow: 'hidden',
+              '& .MuiTab-root': {
+                minHeight: 48,
+                px: { xs: 0.5, sm: 1 },
+                fontSize: { xs: '0.8125rem', sm: '0.875rem' },
+                lineHeight: 1.25,
+                whiteSpace: 'normal',
+                textTransform: 'none',
+                fontWeight: 600,
+              },
+            }}
+          >
+            {visibleTabs.map((tab) => (
+              <Tab
+                key={tab.value}
+                value={tab.value}
+                label={tab.label}
+                id={`edit-person-tab-${tab.value}`}
+                aria-controls={`edit-person-tabpanel-${tab.value}`}
+              />
+            ))}
+          </Tabs>
+
+          <Box component="form" onSubmit={onSubmit} noValidate>
+            <Box
+              role="tabpanel"
+              id={`edit-person-tabpanel-${activeTab}`}
+              aria-labelledby={`edit-person-tab-${activeTab}`}
+            >
+              {activeTab === 'general' && (
+                <Stack spacing={2.5}>
+                  <Box>
+                    <Typography variant="subtitle2" color="text.secondary" gutterBottom>
+                      Аватар
+                    </Typography>
+                    <Stack
+                      direction="row"
+                      spacing={2}
+                      sx={{ alignItems: 'center', flexWrap: 'wrap', gap: 1 }}
                     >
-                      Удалить аватар
-                    </Button>
-                  )}
+                      <MuiAvatar
+                        src={displayedAvatarSrc ?? undefined}
+                        alt={personDisplayName({
+                          first_name: firstName,
+                          last_name: lastName || null,
+                        })}
+                        sx={{ width: 96, height: 96 }}
+                      />
+                      <Stack spacing={1} sx={{ alignItems: 'flex-start' }}>
+                        <Button component="label" variant="outlined" disabled={saving}>
+                          {hasVisibleAvatar || avatarFile
+                            ? 'Выбрать другое фото'
+                            : 'Загрузить фото'}
+                          <input type="file" accept="image/*" hidden onChange={onAvatarPicked} />
+                        </Button>
+                        {avatarFile && (
+                          <Button
+                            type="button"
+                            size="small"
+                            onClick={clearPickedAvatar}
+                            disabled={saving}
+                          >
+                            Сбросить выбор
+                          </Button>
+                        )}
+                        {hasSavedAvatar && !avatarFile && (
+                          <Button
+                            type="button"
+                            size="small"
+                            color="error"
+                            onClick={removeExistingAvatar}
+                            disabled={saving}
+                          >
+                            Удалить аватар
+                          </Button>
+                        )}
+                      </Stack>
+                    </Stack>
+                  </Box>
+
+                  <TextField
+                    required
+                    label="Имя"
+                    name="first_name"
+                    value={firstName}
+                    onChange={(e) => setFirstName(e.target.value)}
+                    fullWidth
+                    autoComplete="given-name"
+                  />
+
+                  <TextField
+                    label="Фамилия"
+                    name="last_name"
+                    value={lastName}
+                    onChange={(e) => setLastName(e.target.value)}
+                    fullWidth
+                    autoComplete="family-name"
+                  />
+
+                  <FormControl fullWidth>
+                    <InputLabel id="edit-person-gender-label">Пол</InputLabel>
+                    <Select
+                      labelId="edit-person-gender-label"
+                      id="edit-person-gender"
+                      name="gender"
+                      value={gender}
+                      label="Пол"
+                      onChange={(e: SelectChangeEvent) => setGender(e.target.value)}
+                    >
+                      {GENDERS.map((g) => (
+                        <MenuItem key={g.value} value={g.value}>
+                          {g.label}
+                        </MenuItem>
+                      ))}
+                    </Select>
+                  </FormControl>
+
+                  <TextField
+                    label="Биография"
+                    name="bio"
+                    value={bio}
+                    onChange={(e) => setBio(e.target.value)}
+                    fullWidth
+                    multiline
+                    minRows={3}
+                  />
                 </Stack>
-              </Stack>
-            </Box>
-
-            <TextField
-              required
-              label="Имя"
-              name="first_name"
-              value={firstName}
-              onChange={(e) => setFirstName(e.target.value)}
-              fullWidth
-              autoComplete="given-name"
-            />
-
-            <TextField
-              label="Фамилия"
-              name="last_name"
-              value={lastName}
-              onChange={(e) => setLastName(e.target.value)}
-              fullWidth
-              autoComplete="family-name"
-            />
-
-            <FormControl fullWidth>
-              <InputLabel id="edit-person-gender-label">Пол</InputLabel>
-              <Select
-                labelId="edit-person-gender-label"
-                id="edit-person-gender"
-                name="gender"
-                value={gender}
-                label="Пол"
-                onChange={(e: SelectChangeEvent) => setGender(e.target.value)}
-              >
-                {GENDERS.map((g) => (
-                  <MenuItem key={g.value} value={g.value}>
-                    {g.label}
-                  </MenuItem>
-                ))}
-              </Select>
-            </FormControl>
-
-            <Box>
-              {birthYearOnly ? (
-                <TextField
-                  label="Год рождения"
-                  name="birth_year"
-                  value={birthYearInput}
-                  onChange={(e) => {
-                    const digits = e.target.value.replace(/\D/g, '').slice(0, 4);
-                    setBirthYearInput(digits);
-                    if (digits.length === 4) {
-                      const y = Number(digits);
-                      if (y >= 1 && y <= 9999) {
-                        setDateOfBirth(`${digits}-01-01`);
-                      }
-                    } else {
-                      setDateOfBirth('');
-                    }
-                  }}
-                  fullWidth
-                  placeholder="Например, 1920"
-                  slotProps={{ htmlInput: { inputMode: 'numeric', maxLength: 4 } }}
-                />
-              ) : (
-                <TextField
-                  label="Дата рождения"
-                  name="date_of_birth"
-                  type="date"
-                  value={dateOfBirth}
-                  onChange={(e) => setDateOfBirth(e.target.value)}
-                  fullWidth
-                  slotProps={{
-                    inputLabel: { shrink: true },
-                    htmlInput: { max: todayIso },
-                  }}
-                />
               )}
-              <FormControlLabel
-                sx={{ mt: 0.5, alignItems: 'flex-start', ml: 0 }}
-                control={
-                  <Checkbox
-                    checked={birthYearOnly}
-                    onChange={(_, checked) => {
-                      setBirthYearOnly(checked);
-                      if (checked) {
-                        const y = extractGenealogyYear(dateOfBirth);
-                        if (y) {
-                          setDateOfBirth(`${y}-01-01`);
-                          setBirthYearInput(y);
-                        } else {
-                          setDateOfBirth('');
-                          setBirthYearInput('');
-                        }
-                      }
-                    }}
-                  />
-                }
-                label="Известен только год рождения (день и месяц неизвестны)"
-              />
-            </Box>
 
-            <Box>
-              {deathYearOnly ? (
-                <TextField
-                  label="Год смерти"
-                  name="death_year"
-                  value={deathYearInput}
-                  disabled={deathUnknown}
-                  onChange={(e) => {
-                    const digits = e.target.value.replace(/\D/g, '').slice(0, 4);
-                    setDeathYearInput(digits);
-                    if (digits.length === 4) {
-                      const y = Number(digits);
-                      if (y >= 1 && y <= 9999) {
-                        setDateOfDeath(`${digits}-01-01`);
+              {activeTab === 'birth' && (
+                <Stack spacing={2.5}>
+                  <Box>
+                    {birthYearOnly ? (
+                      <TextField
+                        label="Год рождения"
+                        name="birth_year"
+                        value={birthYearInput}
+                        onChange={(e) => {
+                          const digits = e.target.value.replace(/\D/g, '').slice(0, 4);
+                          setBirthYearInput(digits);
+                          if (digits.length === 4) {
+                            const y = Number(digits);
+                            if (y >= 1 && y <= 9999) {
+                              setDateOfBirth(`${digits}-01-01`);
+                            }
+                          } else {
+                            setDateOfBirth('');
+                          }
+                        }}
+                        fullWidth
+                        placeholder="Например, 1920"
+                        slotProps={{ htmlInput: { inputMode: 'numeric', maxLength: 4 } }}
+                      />
+                    ) : (
+                      <TextField
+                        label="Дата рождения"
+                        name="date_of_birth"
+                        type="date"
+                        value={dateOfBirth}
+                        onChange={(e) => setDateOfBirth(e.target.value)}
+                        fullWidth
+                        slotProps={{
+                          inputLabel: { shrink: true },
+                          htmlInput: { max: todayIso },
+                        }}
+                      />
+                    )}
+                    <FormControlLabel
+                      sx={{ mt: 0.5, alignItems: 'flex-start', ml: 0 }}
+                      control={
+                        <Checkbox
+                          checked={birthYearOnly}
+                          onChange={(_, checked) => {
+                            setBirthYearOnly(checked);
+                            if (checked) {
+                              const y = extractGenealogyYear(dateOfBirth);
+                              if (y) {
+                                setDateOfBirth(`${y}-01-01`);
+                                setBirthYearInput(y);
+                              } else {
+                                setDateOfBirth('');
+                                setBirthYearInput('');
+                              }
+                            }
+                          }}
+                        />
                       }
-                    } else {
-                      setDateOfDeath('');
-                    }
-                  }}
-                  fullWidth
-                  placeholder="Например, 1995"
-                  slotProps={{ htmlInput: { inputMode: 'numeric', maxLength: 4 } }}
-                />
-              ) : (
-                <TextField
-                  label="Дата смерти"
-                  name="date_of_death"
-                  type="date"
-                  value={dateOfDeath}
-                  disabled={deathUnknown}
-                  onChange={(e) => setDateOfDeath(e.target.value)}
-                  fullWidth
-                  slotProps={{
-                    inputLabel: { shrink: true },
-                    htmlInput: { max: todayIso },
-                  }}
-                />
+                      label="Известен только год рождения (день и месяц неизвестны)"
+                    />
+                  </Box>
+
+                  <PlaceAutocomplete
+                    fieldLabel="Место рождения"
+                    helperText={LOCATION_HELPER}
+                    place={birthPlace}
+                    inputValue={birthInput}
+                    onPlaceChange={(place, input) => {
+                      setBirthPlace(place);
+                      setBirthInput(input);
+                    }}
+                    disabled={saving}
+                  />
+
+                  <SettlementMapPicker
+                    title="Карта — место рождения"
+                    variant="birth"
+                    marker={birthPlace ? { lat: birthPlace.lat, lng: birthPlace.lng } : null}
+                    onPick={(s) => {
+                      setBirthPlace(s);
+                      setBirthInput(s.label);
+                    }}
+                    disabled={saving}
+                  />
+                </Stack>
               )}
-              <FormControlLabel
-                sx={{ mt: 0.5, alignItems: 'flex-start', ml: 0 }}
-                control={
-                  <Checkbox
-                    checked={deathYearOnly}
-                    disabled={deathUnknown}
-                    onChange={(_, checked) => {
-                      setDeathYearOnly(checked);
-                      if (checked) {
-                        const y = extractGenealogyYear(dateOfDeath);
-                        if (y) {
-                          setDateOfDeath(`${y}-01-01`);
-                          setDeathYearInput(y);
-                        } else {
-                          setDateOfDeath('');
-                          setDeathYearInput('');
-                        }
+
+              {activeTab === 'death' && (
+                <Stack spacing={2.5}>
+                  <Box>
+                    {deathYearOnly ? (
+                      <TextField
+                        label="Год смерти"
+                        name="death_year"
+                        value={deathYearInput}
+                        disabled={deathUnknown}
+                        onChange={(e) => {
+                          const digits = e.target.value.replace(/\D/g, '').slice(0, 4);
+                          setDeathYearInput(digits);
+                          if (digits.length === 4) {
+                            const y = Number(digits);
+                            if (y >= 1 && y <= 9999) {
+                              setDateOfDeath(`${digits}-01-01`);
+                            }
+                          } else {
+                            setDateOfDeath('');
+                          }
+                        }}
+                        fullWidth
+                        placeholder="Например, 1995"
+                        slotProps={{ htmlInput: { inputMode: 'numeric', maxLength: 4 } }}
+                      />
+                    ) : (
+                      <TextField
+                        label="Дата смерти"
+                        name="date_of_death"
+                        type="date"
+                        value={dateOfDeath}
+                        disabled={deathUnknown}
+                        onChange={(e) => setDateOfDeath(e.target.value)}
+                        fullWidth
+                        slotProps={{
+                          inputLabel: { shrink: true },
+                          htmlInput: { max: todayIso },
+                        }}
+                      />
+                    )}
+                    <FormControlLabel
+                      sx={{ mt: 0.5, alignItems: 'flex-start', ml: 0 }}
+                      control={
+                        <Checkbox
+                          checked={deathYearOnly}
+                          disabled={deathUnknown}
+                          onChange={(_, checked) => {
+                            setDeathYearOnly(checked);
+                            if (checked) {
+                              const y = extractGenealogyYear(dateOfDeath);
+                              if (y) {
+                                setDateOfDeath(`${y}-01-01`);
+                                setDeathYearInput(y);
+                              } else {
+                                setDateOfDeath('');
+                                setDeathYearInput('');
+                              }
+                            }
+                          }}
+                        />
                       }
-                    }}
-                  />
-                }
-                label="Известен только год смерти (день и месяц неизвестны)"
-              />
-              <FormControlLabel
-                sx={{ mt: 0.5, alignItems: 'flex-start', ml: 0 }}
-                control={
-                  <Checkbox
-                    checked={deathUnknown}
-                    onChange={(_, checked) => {
-                      setDeathUnknown(checked);
-                      if (checked) {
-                        setDeathYearOnly(false);
-                        setDateOfDeath('');
-                        setDeathYearInput('');
+                      label="Известен только год смерти (день и месяц неизвестны)"
+                    />
+                    <FormControlLabel
+                      sx={{ mt: 0.5, alignItems: 'flex-start', ml: 0 }}
+                      control={
+                        <Checkbox
+                          checked={deathUnknown}
+                          onChange={(_, checked) => {
+                            setDeathUnknown(checked);
+                            if (checked) {
+                              setDeathYearOnly(false);
+                              setDateOfDeath('');
+                              setDeathYearInput('');
+                            }
+                          }}
+                        />
                       }
+                      label="Дата смерти неизвестно"
+                    />
+                  </Box>
+
+                  <PlaceAutocomplete
+                    fieldLabel="Место смерти"
+                    helperText={LOCATION_HELPER}
+                    place={deathPlace}
+                    inputValue={deathInput}
+                    onPlaceChange={(place, input) => {
+                      setDeathPlace(place);
+                      setDeathInput(input);
                     }}
+                    disabled={saving}
                   />
-                }
-                label="Дата смерти неизвестно"
-              />
+
+                  <SettlementMapPicker
+                    title="Карта — место смерти"
+                    variant="death"
+                    marker={deathPlace ? { lat: deathPlace.lat, lng: deathPlace.lng } : null}
+                    onPick={(s) => {
+                      setDeathPlace(s);
+                      setDeathInput(s.label);
+                    }}
+                    disabled={saving}
+                  />
+                </Stack>
+              )}
+
+              {activeTab === 'marriage' && hasPartners && (
+                <Stack spacing={2.5}>
+                  <Typography variant="body2" color="text.secondary">
+                    Укажите дату бракосочетания для каждого партнёра.
+                  </Typography>
+                  <Stack spacing={2}>
+                    {personRecord.partners.map((partner) => (
+                      <Box
+                        key={partner.partnership_id}
+                        sx={{
+                          display: 'flex',
+                          flexWrap: 'wrap',
+                          alignItems: { xs: 'stretch', sm: 'center' },
+                          gap: 2,
+                          p: 2,
+                          border: 1,
+                          borderColor: 'divider',
+                          borderRadius: 2,
+                        }}
+                      >
+                        <Stack
+                          direction="row"
+                          spacing={1.5}
+                          sx={{ flex: '1 1 220px', minWidth: 0, alignItems: 'center' }}
+                        >
+                          <MuiAvatar
+                            src={resolveRailsBlobUrl(
+                              partner.avatar_thumbnail_url ?? partner.avatar_url,
+                            )}
+                            alt={personDisplayName(partner)}
+                            sx={{ width: 40, height: 40, flexShrink: 0 }}
+                          >
+                            {personInitials(partner)}
+                          </MuiAvatar>
+                          <Box sx={{ minWidth: 0 }}>
+                            <Link
+                              component={RouterLink}
+                              to={`/person/${encodeURIComponent(String(partner.id))}`}
+                              underline="hover"
+                              color="primary"
+                              sx={{ fontWeight: 600, wordBreak: 'break-word' }}
+                            >
+                              {personDisplayName(partner)}
+                            </Link>
+                          </Box>
+                        </Stack>
+                        <TextField
+                          label="Дата бракосочетания"
+                          type="date"
+                          value={marriageDates[partner.partnership_id] ?? ''}
+                          onChange={(e) =>
+                            setMarriageDates((prev) => ({
+                              ...prev,
+                              [partner.partnership_id]: e.target.value,
+                            }))
+                          }
+                          disabled={saving}
+                          slotProps={{
+                            inputLabel: { shrink: true },
+                            htmlInput: { max: todayIso },
+                          }}
+                          sx={{ flex: '0 1 240px', minWidth: { xs: '100%', sm: 220 } }}
+                        />
+                      </Box>
+                    ))}
+                  </Stack>
+                </Stack>
+              )}
             </Box>
 
-            <PlaceAutocomplete
-              fieldLabel="Место рождения"
-              helperText={LOCATION_HELPER}
-              place={birthPlace}
-              inputValue={birthInput}
-              onPlaceChange={(place, input) => {
-                setBirthPlace(place);
-                setBirthInput(input);
+            <Stack
+              direction="row"
+              spacing={2}
+              sx={{
+                pt: 2.5,
+                mt: 2.5,
+                borderTop: 1,
+                borderColor: 'divider',
+                justifyContent: 'flex-end',
+                flexWrap: 'wrap',
               }}
-              disabled={saving}
-            />
-
-            <SettlementMapPicker
-              title="Карта — место рождения"
-              variant="birth"
-              marker={
-                birthPlace ? { lat: birthPlace.lat, lng: birthPlace.lng } : null
-              }
-              onPick={(s) => {
-                setBirthPlace(s);
-                setBirthInput(s.label);
-              }}
-              disabled={saving}
-            />
-
-            <PlaceAutocomplete
-              fieldLabel="Место смерти"
-              helperText={LOCATION_HELPER}
-              place={deathPlace}
-              inputValue={deathInput}
-              onPlaceChange={(place, input) => {
-                setDeathPlace(place);
-                setDeathInput(input);
-              }}
-              disabled={saving}
-            />
-
-            <SettlementMapPicker
-              title="Карта — место смерти"
-              variant="death"
-              marker={
-                deathPlace ? { lat: deathPlace.lat, lng: deathPlace.lng } : null
-              }
-              onPick={(s) => {
-                setDeathPlace(s);
-                setDeathInput(s.label);
-              }}
-              disabled={saving}
-            />
-
-            <TextField
-              label="Биография"
-              name="bio"
-              value={bio}
-              onChange={(e) => setBio(e.target.value)}
-              fullWidth
-              multiline
-              minRows={3}
-            />
-
-            <Stack direction="row" spacing={2} sx={{ pt: 1, justifyContent: 'flex-end' }}>
+            >
               <Button
                 component={RouterLink}
                 to={`/person/${encodeURIComponent(id)}`}
@@ -708,7 +930,7 @@ export function EditPersonPage() {
                 {saving ? 'Сохраняем…' : 'Сохранить'}
               </Button>
             </Stack>
-          </Stack>
+          </Box>
         </Box>
       </Paper>
     </PersonProfileShell>

@@ -10,6 +10,15 @@ export interface PersonSummary {
   last_name: string | null;
 }
 
+/** Партнёр в карточке персоны вместе с данными о связи (для даты бракосочетания). */
+export interface PersonPartnerSummary extends PersonSummary {
+  partnership_id: number;
+  date_started: string | null;
+  date_of_birth: string | null;
+  avatar_url: string | null;
+  avatar_thumbnail_url?: string | null;
+}
+
 /** Элемент списка «недавно обновлённые» на главной. */
 export interface PersonHomeRow {
   id: number;
@@ -60,7 +69,7 @@ export interface PersonDetail {
   /** Уменьшенная копия аватара (160×160). */
   avatar_thumbnail_url?: string | null;
   parents: PersonSummary[];
-  partners: PersonSummary[];
+  partners: PersonPartnerSummary[];
   children: PersonSummary[];
   tagged_gallery_photos: GalleryPhoto[];
   /** До трёх самых новых фактов (полный список — отдельный запрос / страница). */
@@ -108,6 +117,16 @@ function normalizePersonDetail(raw: PersonDetail): PersonDetail {
     birth_longitude: parseCoord(raw.birth_longitude as unknown),
     death_latitude: parseCoord(raw.death_latitude as unknown),
     death_longitude: parseCoord(raw.death_longitude as unknown),
+    partners: Array.isArray(raw.partners)
+      ? raw.partners.map((p) => ({
+          ...p,
+          partnership_id: Number(p.partnership_id),
+          date_started: p.date_started ?? null,
+          date_of_birth: p.date_of_birth ?? null,
+          avatar_url: p.avatar_url ?? null,
+          avatar_thumbnail_url: p.avatar_thumbnail_url ?? null,
+        }))
+      : [],
     tagged_gallery_photos: Array.isArray(raw.tagged_gallery_photos)
       ? raw.tagged_gallery_photos.map((gp) => normalizeGalleryPhoto(gp as GalleryPhoto))
       : [],
@@ -267,6 +286,8 @@ export interface PersonUpdateInput {
   birth_longitude: number | null;
   death_latitude: number | null;
   death_longitude: number | null;
+  /** Даты бракосочетания по существующим связям (partnership id). */
+  partnerships?: { id: number; date_started: string | null }[];
   /** If set, request is sent as multipart/form-data with the file. */
   avatar?: File | null;
   /** When true, removes the existing avatar on save. */
@@ -316,6 +337,15 @@ function appendPersonFormData(fd: FormData, input: PersonUpdateInput) {
   appendCoord(fd, 'birth_longitude', input.birth_longitude);
   appendCoord(fd, 'death_latitude', input.death_latitude);
   appendCoord(fd, 'death_longitude', input.death_longitude);
+  // Empty brackets are required for multipart: indexed keys like [0] are
+  // parsed by Rack as a hash with numeric keys, not as an array.
+  (input.partnerships ?? []).forEach((partnership) => {
+    fd.append('person[partnerships_attributes][][id]', String(partnership.id));
+    fd.append(
+      'person[partnerships_attributes][][date_started]',
+      dateInputToApi(partnership.date_started) ?? '',
+    );
+  });
 }
 
 export async function updatePerson(
@@ -370,6 +400,14 @@ export async function updatePerson(
               birth_longitude: input.birth_longitude,
               death_latitude: input.death_latitude,
               death_longitude: input.death_longitude,
+              ...(input.partnerships && input.partnerships.length > 0
+                ? {
+                    partnerships_attributes: input.partnerships.map((partnership) => ({
+                      id: partnership.id,
+                      date_started: dateInputToApi(partnership.date_started),
+                    })),
+                  }
+                : {}),
               ...(removeAvatar ? { remove_avatar: true } : {}),
             },
           }),

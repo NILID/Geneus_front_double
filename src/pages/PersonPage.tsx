@@ -31,7 +31,11 @@ import { useGalleryPhotoGridCols } from '../gallery/galleryPhotoGrid';
 import { AddPersonFactForm, PersonFactsPeekList } from '../components/PersonFactsWidgets';
 import { PersonProfileShell } from '../components/PersonProfileShell';
 import { SessionLoading } from '../components/SessionLoading';
-import { formatLifespanAgeNote, formatPersonGenealogyDate } from '../lib/genealogyDateFormat';
+import {
+  extractGenealogyYear,
+  formatLifespanAgeNote,
+  formatPersonGenealogyDate,
+} from '../lib/genealogyDateFormat';
 import { buildFamilyTreeHref } from '../lib/familyChartNavigation';
 
 function ProfileSectionCard({
@@ -84,7 +88,15 @@ function PlusIcon(props: { fontSize?: 'small' | 'medium' | 'large' | 'inherit' }
   );
 }
 
-function RelatedSection({ title, people }: { title: string; people: PersonSummary[] }) {
+function RelatedSection<T extends PersonSummary>({
+  title,
+  people,
+  annotation,
+}: {
+  title: string;
+  people: T[];
+  annotation?: (person: T) => string | null;
+}) {
   if (people.length === 0) {
     return null;
   }
@@ -94,19 +106,23 @@ function RelatedSection({ title, people }: { title: string; people: PersonSummar
         {title.toUpperCase()}
       </Typography>
       <Stack spacing={0.75}>
-        {people.map((p) => (
-          <Link
-            key={p.id}
-            component={RouterLink}
-            to={`/person/${encodeURIComponent(String(p.id))}`}
-            underline="hover"
-            color="primary"
-            variant="body2"
-            sx={{ fontWeight: 500 }}
-          >
-            {personDisplayName(p)}
-          </Link>
-        ))}
+        {people.map((p) => {
+          const note = annotation?.(p);
+          return (
+            <Link
+              key={p.id}
+              component={RouterLink}
+              to={`/person/${encodeURIComponent(String(p.id))}`}
+              underline="hover"
+              color="primary"
+              variant="body2"
+              sx={{ fontWeight: 500 }}
+            >
+              {personDisplayName(p)}
+              {note ? ` ${note}` : ''}
+            </Link>
+          );
+        })}
       </Stack>
     </Box>
   );
@@ -342,7 +358,14 @@ export function PersonPage() {
             ) : (
               <>
                 <RelatedSection title="Родители" people={person.parents} />
-                <RelatedSection title="Партнёры" people={person.partners} />
+                <RelatedSection
+                  title="Партнёры"
+                  people={person.partners}
+                  annotation={(partner) => {
+                    const year = extractGenealogyYear(partner.date_started);
+                    return year ? `(с ${year})` : null;
+                  }}
+                />
                 <RelatedSection title="Дети" people={person.children} />
               </>
             )}

@@ -2,6 +2,7 @@ import {
   formatFamilyChartYearLine,
   formatLifespanAgeNote,
   isDateAfterToday,
+  isDateBefore,
   isDeathDateBeforeBirth,
   todayIsoDate,
 } from './genealogyDateFormat';
@@ -46,6 +47,20 @@ describe('isDateAfterToday', () => {
     expect(isDateAfterToday(null, '2026-03-10')).toBe(false);
     expect(isDateAfterToday(undefined, '2026-03-10')).toBe(false);
     expect(isDateAfterToday('not-a-date', '2026-03-10')).toBe(false);
+  });
+});
+
+describe('isDateBefore', () => {
+  it('compares full dates', () => {
+    expect(isDateBefore('2020-05-01', '2020-05-02')).toBe(true);
+    expect(isDateBefore('2020-05-02', '2020-05-01')).toBe(false);
+    expect(isDateBefore('2020-05-01', '2020-05-01')).toBe(false);
+  });
+
+  it('returns false for empty or invalid values', () => {
+    expect(isDateBefore('', '2020-05-01')).toBe(false);
+    expect(isDateBefore(null, '2020-05-01')).toBe(false);
+    expect(isDateBefore('not-a-date', '2020-05-01')).toBe(false);
   });
 });
 

@@ -175,6 +175,25 @@ export function isDateAfterToday(
   return dateUtc > todayUtc;
 }
 
+/** true, если ISO-дата `value` строго раньше ISO-даты `other`. */
+export function isDateBefore(
+  value: string | null | undefined,
+  other: string | null | undefined,
+): boolean {
+  if (!value || !other) {
+    return false;
+  }
+  const date = parseIsoDateParts(value);
+  const otherDate = parseIsoDateParts(other);
+  if (!date || !otherDate) {
+    return false;
+  }
+  return (
+    Date.UTC(date.year, date.month - 1, date.day) <
+    Date.UTC(otherDate.year, otherDate.month - 1, otherDate.day)
+  );
+}
+
 /**
  * true, если дата/год смерти раньше даты/года рождения.
  * Если хотя бы одна из дат задана «только годом», сравниваются годы.
