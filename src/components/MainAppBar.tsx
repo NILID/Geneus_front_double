@@ -25,6 +25,7 @@ import { useTheme } from '@mui/material/styles';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { AccountSettingsForm } from './AccountSettingsForm';
 import { NavSectionIcon } from './NavSectionIcon';
+import { PersonSearchBar } from './PersonSearchBar';
 import { useAuth } from '../auth/AuthContext';
 import { canAccessAudit, canManageUsers, canSendAdminDigest } from '../auth/roles';
 import { ADMIN_MENU_ICON, MAIN_NAV_SECTIONS } from '../navigation/mainNavSections';
@@ -182,6 +183,7 @@ export function MainAppBar() {
                 </Stack>
               </Button>
             ) : null}
+            <PersonSearchBar />
           </Stack>
         ) : null}
         <Box sx={{ flexGrow: 1 }} />
@@ -219,14 +221,17 @@ export function MainAppBar() {
           </Box>
         ) : null}
         {!isDesktop ? (
-          <IconButton
-            color="inherit"
-            aria-label="Открыть меню"
-            edge="end"
-            onClick={() => setMobileNavOpen(true)}
-          >
-            <MenuIcon />
-          </IconButton>
+          <>
+            <PersonSearchBar />
+            <IconButton
+              color="inherit"
+              aria-label="Открыть меню"
+              edge="end"
+              onClick={() => setMobileNavOpen(true)}
+            >
+              <MenuIcon />
+            </IconButton>
+          </>
         ) : null}
         <Dialog
           open={accountOpen}

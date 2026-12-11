@@ -121,6 +121,8 @@ export function normalizeFamilyChartPayload(json: unknown): FamilyChartData {
 /** Варианты для выбора персон (id — ключ в БД для API персон). */
 export interface ChartPersonOption {
   id: number;
+  /** id узла family-chart — для перехода на `/tree?main=…`. */
+  chartNodeId: string;
   label: string;
   /** Только ФИО для поиска в autocomplete (без годов и скобок). */
   searchText: string;
@@ -197,6 +199,7 @@ function collectChartPersonOptions(
     const label = buildLabel(first, last, rawId, d);
     byId.set(rawId, {
       id: rawId,
+      chartNodeId: node.id,
       label,
       searchText: chartPersonSearchText(first, last, rawId),
       avatarUrl: chartNodeAvatarUrl(d),

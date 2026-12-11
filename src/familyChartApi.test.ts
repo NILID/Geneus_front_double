@@ -60,6 +60,11 @@ describe('chartPersonLinkSelectOptions', () => {
     expect(new Set(ivans.map((o) => o.id)).size).toBe(ivans.length);
   });
 
+  it('keeps the chart node id for tree navigation', () => {
+    const opts = chartPersonLinkSelectOptions([{ ...sampleChart[0], id: 'node-1' }]);
+    expect(opts[0]?.chartNodeId).toBe('node-1');
+  });
+
   it('includes avatar url from chart node data', () => {
     const chart: FamilyChartData = [
       {

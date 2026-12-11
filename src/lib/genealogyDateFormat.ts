@@ -228,6 +228,75 @@ export function isDeathDateBeforeBirth(
   );
 }
 
+/**
+ * true, если дата/год рождения ребёнка раньше даты/года рождения родителя.
+ * Если хотя бы одна из дат задана «только годом», сравниваются годы.
+ */
+export function isBirthDateBeforeParent(
+  childIso: string | null | undefined,
+  parentIso: string | null | undefined,
+  childYearOnly: boolean | null | undefined,
+  parentYearOnly: boolean | null | undefined,
+): boolean {
+  if (!childIso || !parentIso) {
+    return false;
+  }
+
+  if (childYearOnly || parentYearOnly) {
+    const childYear = extractGenealogyYear(childIso);
+    const parentYear = extractGenealogyYear(parentIso);
+    if (!childYear || !parentYear) {
+      return false;
+    }
+    return Number(childYear) < Number(parentYear);
+  }
+
+  return isDateBefore(childIso, parentIso);
+}
+
+export type RelativeBirthDateInfo = {
+  first_name: string;
+  last_name?: string | null;
+  date_of_birth: string | null;
+  birth_date_year_only?: boolean | null;
+};
+
+/** Первый родитель, родившийся позже ребёнка (противоречивая дата рождения). */
+export function findParentBornAfterChild(
+  childIso: string | null | undefined,
+  childYearOnly: boolean | null | undefined,
+  parents: readonly RelativeBirthDateInfo[],
+): RelativeBirthDateInfo | null {
+  return (
+    parents.find((parent) =>
+      isBirthDateBeforeParent(
+        childIso,
+        parent.date_of_birth,
+        childYearOnly,
+        parent.birth_date_year_only,
+      ),
+    ) ?? null
+  );
+}
+
+/** Первый ребёнок, родившийся раньше родителя (противоречивая дата рождения). */
+export function findChildBornBeforeParent(
+  parentIso: string | null | undefined,
+  parentYearOnly: boolean | null | undefined,
+  children: readonly RelativeBirthDateInfo[],
+): RelativeBirthDateInfo | null {
+  return (
+    children.find((child) =>
+      isBirthDateBeforeParent(
+        child.date_of_birth,
+        parentIso,
+        child.birth_date_year_only,
+        parentYearOnly,
+      ),
+    ) ?? null
+  );
+}
+
 function daysBetweenDates(
   birth: { year: number; month: number; day: number },
   death: { year: number; month: number; day: number },

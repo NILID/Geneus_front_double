@@ -1,6 +1,9 @@
 import {
+  findChildBornBeforeParent,
+  findParentBornAfterChild,
   formatFamilyChartYearLine,
   formatLifespanAgeNote,
+  isBirthDateBeforeParent,
   isDateAfterToday,
   isDateBefore,
   isDeathDateBeforeBirth,
@@ -61,6 +64,81 @@ describe('isDateBefore', () => {
     expect(isDateBefore('', '2020-05-01')).toBe(false);
     expect(isDateBefore(null, '2020-05-01')).toBe(false);
     expect(isDateBefore('not-a-date', '2020-05-01')).toBe(false);
+  });
+});
+
+describe('isBirthDateBeforeParent', () => {
+  it('compares full dates', () => {
+    expect(isBirthDateBeforeParent('1970-05-01', '1980-05-01', false, false)).toBe(true);
+    expect(isBirthDateBeforeParent('1980-05-01', '1980-05-01', false, false)).toBe(false);
+    expect(isBirthDateBeforeParent('1990-05-01', '1980-05-01', false, false)).toBe(false);
+  });
+
+  it('compares years when either date is year-only', () => {
+    expect(isBirthDateBeforeParent('1979-01-01', '1980-01-01', true, true)).toBe(true);
+    expect(isBirthDateBeforeParent('1980-01-01', '1980-01-01', true, true)).toBe(false);
+    expect(isBirthDateBeforeParent('1979-12-31', '1980-01-01', false, true)).toBe(true);
+    expect(isBirthDateBeforeParent('1980-12-31', '1980-01-01', true, false)).toBe(false);
+  });
+
+  it('returns false when a date is missing or invalid', () => {
+    expect(isBirthDateBeforeParent(null, '1980-05-01', false, false)).toBe(false);
+    expect(isBirthDateBeforeParent('1970-05-01', null, false, false)).toBe(false);
+    expect(isBirthDateBeforeParent('not-a-date', '1980-05-01', false, false)).toBe(false);
+  });
+});
+
+describe('findParentBornAfterChild', () => {
+  it('returns the first parent born after the child', () => {
+    const parent = {
+      first_name: 'Parent',
+      last_name: 'Doe',
+      date_of_birth: '1980-01-01',
+      birth_date_year_only: false,
+    };
+
+    expect(findParentBornAfterChild('1970-01-01', false, [parent])).toBe(parent);
+    expect(findParentBornAfterChild('1990-01-01', false, [parent])).toBeNull();
+    expect(findParentBornAfterChild('', false, [parent])).toBeNull();
+  });
+
+  it('ignores parents without a known birth date', () => {
+    expect(
+      findParentBornAfterChild('1970-01-01', false, [
+        { first_name: 'Unknown', date_of_birth: null },
+        {
+          first_name: 'Known',
+          date_of_birth: '1980-01-01',
+          birth_date_year_only: false,
+        },
+      ])?.first_name,
+    ).toBe('Known');
+  });
+});
+
+describe('findChildBornBeforeParent', () => {
+  it('returns the first child born before the parent', () => {
+    const child = {
+      first_name: 'Child',
+      last_name: 'Doe',
+      date_of_birth: '1970-01-01',
+      birth_date_year_only: false,
+    };
+
+    expect(findChildBornBeforeParent('1980-01-01', false, [child])).toBe(child);
+    expect(findChildBornBeforeParent('1960-01-01', false, [child])).toBeNull();
+    expect(findChildBornBeforeParent('', false, [child])).toBeNull();
+  });
+
+  it('compares years when either date is year-only', () => {
+    const child = {
+      first_name: 'Child',
+      date_of_birth: '1980-01-01',
+      birth_date_year_only: true,
+    };
+
+    expect(findChildBornBeforeParent('1980-01-01', true, [child])).toBeNull();
+    expect(findChildBornBeforeParent('1981-01-01', false, [child])).toBe(child);
   });
 });
 

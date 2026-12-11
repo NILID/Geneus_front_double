@@ -8,13 +8,14 @@ export interface PersonSummary {
   chart_external_id: string;
   first_name: string;
   last_name: string | null;
+  date_of_birth: string | null;
+  birth_date_year_only: boolean;
 }
 
 /** Партнёр в карточке персоны вместе с данными о связи (для даты бракосочетания). */
 export interface PersonPartnerSummary extends PersonSummary {
   partnership_id: number;
   date_started: string | null;
-  date_of_birth: string | null;
   avatar_url: string | null;
   avatar_thumbnail_url?: string | null;
 }
@@ -107,6 +108,14 @@ function parseCoord(v: unknown): number | null {
   return null;
 }
 
+function normalizePersonSummary(raw: PersonSummary): PersonSummary {
+  return {
+    ...raw,
+    date_of_birth: raw.date_of_birth ?? null,
+    birth_date_year_only: Boolean(raw.birth_date_year_only),
+  };
+}
+
 function normalizePersonDetail(raw: PersonDetail): PersonDetail {
   return {
     ...raw,
@@ -117,9 +126,10 @@ function normalizePersonDetail(raw: PersonDetail): PersonDetail {
     birth_longitude: parseCoord(raw.birth_longitude as unknown),
     death_latitude: parseCoord(raw.death_latitude as unknown),
     death_longitude: parseCoord(raw.death_longitude as unknown),
+    parents: Array.isArray(raw.parents) ? raw.parents.map(normalizePersonSummary) : [],
     partners: Array.isArray(raw.partners)
       ? raw.partners.map((p) => ({
-          ...p,
+          ...normalizePersonSummary(p),
           partnership_id: Number(p.partnership_id),
           date_started: p.date_started ?? null,
           date_of_birth: p.date_of_birth ?? null,
@@ -127,6 +137,7 @@ function normalizePersonDetail(raw: PersonDetail): PersonDetail {
           avatar_thumbnail_url: p.avatar_thumbnail_url ?? null,
         }))
       : [],
+    children: Array.isArray(raw.children) ? raw.children.map(normalizePersonSummary) : [],
     tagged_gallery_photos: Array.isArray(raw.tagged_gallery_photos)
       ? raw.tagged_gallery_photos.map((gp) => normalizeGalleryPhoto(gp as GalleryPhoto))
       : [],

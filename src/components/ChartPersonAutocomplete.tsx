@@ -70,6 +70,9 @@ export function ChartPersonAutocomplete({
   label = 'Персона',
   autoFocus,
   instanceKey,
+  loading,
+  noOptionsText,
+  size = 'medium',
 }: {
   options: ChartPersonOption[];
   value: ChartPersonOption | null;
@@ -81,6 +84,9 @@ export function ChartPersonAutocomplete({
   autoFocus?: boolean;
   /** Сброс поля при новом открытии диалога. */
   instanceKey?: string | number;
+  loading?: boolean;
+  noOptionsText?: string;
+  size?: 'small' | 'medium';
 }) {
   const theme = useTheme();
   const [inputValue, setInputValue] = useState('');
@@ -123,6 +129,9 @@ export function ChartPersonAutocomplete({
       blurOnSelect
       clearOnBlur={false}
       disabled={disabled}
+      size={size}
+      loading={loading}
+      loadingText="Загрузка списка персон…"
       slotProps={{
         popper: {
           sx: { zIndex: theme.zIndex.modal + 2 },
@@ -137,13 +146,14 @@ export function ChartPersonAutocomplete({
         );
       }}
       noOptionsText={
-        inputValue.trim() ? 'Ничего не найдено' : 'Введите имя или фамилию'
+        noOptionsText ?? (inputValue.trim() ? 'Ничего не найдено' : 'Введите имя или фамилию')
       }
       renderInput={(params) => (
         <TextField
           {...params}
           label={label}
           autoFocus={autoFocus}
+          size={size}
           slotProps={{
             ...params.slotProps,
             input: {

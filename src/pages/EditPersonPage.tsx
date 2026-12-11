@@ -33,6 +33,8 @@ import { SettlementMapPicker } from '../components/SettlementMapPicker';
 import type { PlaceSuggestion } from '../lib/placeGeocode';
 import {
   extractGenealogyYear,
+  findChildBornBeforeParent,
+  findParentBornAfterChild,
   isDateAfterToday,
   isDateBefore,
   isDeathDateBeforeBirth,
@@ -323,6 +325,38 @@ export function EditPersonPage() {
         );
         return;
       }
+    }
+
+    const parentBornAfterChild = findParentBornAfterChild(
+      dateOfBirth,
+      birthYearOnly,
+      personRecord?.parents ?? [],
+    );
+    if (parentBornAfterChild) {
+      showValidationError(
+        `Дата рождения не может быть раньше даты рождения родителя ${personDisplayName({
+          first_name: parentBornAfterChild.first_name,
+          last_name: parentBornAfterChild.last_name ?? null,
+        })}.`,
+        'birth',
+      );
+      return;
+    }
+
+    const childBornBeforeParent = findChildBornBeforeParent(
+      dateOfBirth,
+      birthYearOnly,
+      personRecord?.children ?? [],
+    );
+    if (childBornBeforeParent) {
+      showValidationError(
+        `Дата рождения не может быть позже даты рождения ребёнка ${personDisplayName({
+          first_name: childBornBeforeParent.first_name,
+          last_name: childBornBeforeParent.last_name ?? null,
+        })}.`,
+        'birth',
+      );
+      return;
     }
 
     for (const partner of personRecord?.partners ?? []) {
